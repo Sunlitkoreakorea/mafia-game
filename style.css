@@ -210,3 +210,9 @@ body.day .verdict.clown { color: #b8860b; }
 .chat.gchat { border-style: dashed; }
 .chat.gchat .log { color: var(--mute); }
 @media (prefers-reduced-motion: reduce) { .card .inner { transition: none; } }
+
+.bar .chip, .brand { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 420px) {
+  .bar { gap: 5px; }
+  .bar .chip { padding: 0 9px; font-size: 13px; }
+}

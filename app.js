@@ -1,5 +1,7 @@
 import * as C from './core.js?v=1';
 import { KILL, EXEC, SAVE, ARMOR } from './causes.js?v=3';
+import * as fx from './fx.js?v=4';
+const { fx: FX } = fx;
 
 const { esc } = C;
 const COL = 'mafia', MIN = 4, MAX = 15;
@@ -227,6 +229,7 @@ function render() {
     return;
   }
   theme(r.phase === 'day' || r.phase === 'vote' ? 'day' : 'night');
+  scenes(r);
   const ro = myRole();
   const alive = isAlive(r, st.me);
   const key = [r.phase, r.g, r.d, ro ? ro.role : '-', ro && ro.joined ? 'J' : '', ro && ro.used ? 'U' : '',
@@ -252,6 +255,8 @@ function bar() {
   return `<header class="bar">
     <span class="brand">마피아</span>
     <button class="chip ghost${v3() ? ' on' : ''}" data-act="3d" aria-pressed="${v3()}">3D</button>
+    <button class="chip ghost${FX.sound() ? ' on' : ''}" data-act="sound" aria-pressed="${FX.sound()}">소리</button>
+    <button class="chip ghost${FX.scenes() ? ' on' : ''}" data-act="scene" aria-pressed="${FX.scenes()}">연출</button>
     <button class="chip" data-act="copy" title="초대 링크 복사">${esc(st.code)}</button>
     <button class="chip ghost" data-act="leave">나가기</button>
   </header>`;
@@ -306,8 +311,54 @@ function feedVillage() {
   V.update({
     phase: r.phase,
     houses: ids.map(u => ({ u, name: nameOf(u), alive: lobby || isAlive(r, u), me: u === st.me })),
-    votes, event
+    votes, event: FX.busy() ? null : event
   });
+}
+
+/* 사건 영상과 소리 */
+
+FX.onIdle(() => feedVillage());
+
+function scenes(r) {
+  const now = { code: st.code, g: r.g, phase: r.phase, d: r.d || 0 };
+  const L = st.lastPh;
+  const was = L && L.code === st.code && (L.g === r.g || L.phase === 'lobby') ? L : null;
+  st.lastPh = now;
+  fx.bgm({ lobby: 'mafia-day', night: 'mafia-night', day: 'mafia-day', vote: 'mafia-day' }[r.phase] || null);
+  if (!st.pre) {
+    st.pre = true;
+    FX.preload(['mafia-start', 'mafia-night', 'mafia-killed', 'mafia-calm', 'mafia-exec', 'mafia-mwin', 'mafia-cwin', 'mafia-clown']);
+  }
+  if (!was || (was.phase === r.phase && was.d === now.d)) return;
+  const n = r.news || [], seed = `${st.code}:${r.g}:${now.d}`;
+  const find = (k, d) => n.find(x => x.k === k && x.d === d);
+  const execAt = d => {
+    const x = find('exec', d);
+    if (x) fx.play({ ev: 'mafia-exec', seed, title: nameOf(x.u), sub: EXEC[x.c] || '처형', line: 'mafia-exec' });
+    return x;
+  };
+  if (was.phase === 'lobby' && r.phase === 'night') return fx.play({ ev: 'mafia-start', seed, title: '밤 1', line: 'mafia-start', after: 'mafia-night' });
+  if (was.phase === 'night' && r.phase === 'day') {
+    const k = find('kill', now.d);
+    if (k) return fx.play({ ev: 'mafia-killed', seed, title: nameOf(k.u), sub: KILL[k.c] || '사망', line: 'mafia-killed' });
+    return fx.play({ ev: 'mafia-calm', seed, title: `낮 ${now.d}`, sub: '아무도 죽지 않았습니다', line: 'mafia-calm' });
+  }
+  if (was.phase === 'day' && r.phase === 'vote') return fx.voice('mafia-vote');
+  if (was.phase === 'vote' && r.phase === 'night') {
+    if (execAt(now.d - 1)) return fx.voice('mafia-night', 4.6);
+    const im = find('immune', now.d - 1);
+    return fx.play({ ev: 'mafia-night', seed, title: `밤 ${now.d}`, sub: im ? `${nameOf(im.u)}, 정치인이라 처형을 피함` : '처형 없음', line: 'mafia-novote', after: 'mafia-night' });
+  }
+  if (r.phase === 'end' && r.res) {
+    if (was.phase === 'vote') execAt(now.d);
+    if (was.phase === 'night') {
+      const k = find('kill', now.d);
+      if (k) fx.play({ ev: 'mafia-killed', seed, title: nameOf(k.u), sub: KILL[k.c] || '사망', line: 'mafia-killed' });
+    }
+    const w = r.res.win;
+    fx.play({ ev: { mafia: 'mafia-mwin', citizen: 'mafia-cwin', clown: 'mafia-clown' }[w] || 'mafia-cwin', seed,
+      title: { mafia: '마피아 승리', citizen: '시민 승리', clown: '광대 승리' }[w] || '', line: { mafia: 'mafia-mwin', citizen: 'mafia-cwin', clown: 'mafia-clown' }[w] });
+  }
 }
 
 /* 남은 시간 */
@@ -715,6 +766,11 @@ app.addEventListener('click', async e => {
     if (a === 'join') return await doJoin();
     if (a === 'copy') return await copyLink(b);
     if (a === 'leave') return await leave();
+    if (a === 'sound' || a === 'scene') {
+      const on = FX.toggle(a);
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+      return;
+    }
     if (a === '3d') {
       localStorage.setItem(V3_KEY, v3() ? 'off' : 'on');
       st.key = '';
