@@ -1,9 +1,8 @@
 import * as C from './core.js?v=1';
-import { KILL, EXEC, SAVE, ARMOR } from './causes.js?v=3';
-import * as fx from './fx.js?v=4';
-const { fx: FX } = fx;
+import { KILL, EXEC, SAVE, ARMOR } from './causes.js?v=5';
+import * as fx from './fx.js?v=5';
+import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, chipHtml, toggleFx, startShell } from './shell.js?v=5';
 
-const { esc } = C;
 const COL = 'mafia', MIN = 4, MAX = 15;
 const ROLE = {
   mafia: '마피아', spy: '스파이', police: '경찰', doctor: '의사', soldier: '군인', reporter: '기자',
@@ -11,129 +10,48 @@ const ROLE = {
 };
 const EXTRA = ['soldier', 'reporter', 'politician', 'medium', 'lover', 'thug', 'spy', 'clown'];
 const NIGHT_NEWS = ['kill', 'save', 'none', 'armor', 'report', 'threat'];
-const app = document.getElementById('app');
-const NAME_KEY = 'mafia-name', V3_KEY = 'mafia-3d';
+const WIN = {
+  mafia: { title: '마피아 승리', ev: 'mafia-mwin' },
+  citizen: { title: '시민 승리', ev: 'mafia-cwin' },
+  clown: { title: '광대 승리', ev: 'mafia-clown' }
+};
+const EVENTS = ['mafia-start', 'mafia-night', 'mafia-killed', 'mafia-calm', 'mafia-exec', 'mafia-mwin', 'mafia-cwin', 'mafia-clown'];
+const V3_KEY = 'mafia-3d';
 
 const st = {
-  me: null, R: null, code: '', key: '',
+  me: null, R: null, code: '', key: '', ph: '', last: null,
   role: null, myAct: null, team: null,
   msgs: { chat: [], mchat: [], lchat: [], gchat: [] },
   hostActs: {}, hostTeam: null, hidden: null, cause: {},
   subs: {}, retry: {}, done: new Set(), hold: false
 };
-
-const params = new URLSearchParams(location.search);
 if (C.EMU) window.__st = st;
+const once = onceIn(st.done);
 
-/* ---------- 시작 ---------- */
+const theme = t => { document.body.className = t; };
 
-boot();
-
-async function boot() {
-  app.innerHTML = '<p class="dim pad">연결 중</p>';
-  try {
-    st.me = await C.signIn();
-  } catch (e) {
-    return home(C.errText(e));
-  }
-  const code = (params.get('r') || '').toUpperCase();
-  if (C.CODE_RE.test(code)) {
-    try {
-      const seat = await C.hasSeat(COL, code, st.me);
-      if (seat) {
-        await C.joinRoom(COL, code, st.me, seat.name, MAX);
-        return enter(code);
-      }
-    } catch (e) { /* 방이 없어졌으면 첫 화면으로 */ }
-  }
-  home('', code);
-}
-
-function setUrl(code) {
-  const q = new URLSearchParams(location.search);
-  if (code) q.set('r', code); else q.delete('r');
-  const s = q.toString().replace(/emu=(&|$)/, 'emu$1');
-  history.replaceState(null, '', location.pathname + (s ? '?' + s : ''));
-}
-const inviteLink = () => location.origin + location.pathname + '?r=' + st.code + (C.EMU ? '&emu' : '');
-
-function theme(t) { document.body.className = t; }
-
-/* ---------- 첫 화면 ---------- */
-
-function home(err = '', code = '') {
-  st.key = 'home';
-  theme('night');
-  if (V) V.unmount();
-  const name = localStorage.getItem(NAME_KEY) || '';
-  app.innerHTML = `
-    <section class="home">
-      <h1>마피아</h1>
-      <label class="field"><span>이름</span>
-        <input id="name" maxlength="12" autocomplete="off" value="${esc(name)}"></label>
-      <div class="join">
-        <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"
-          placeholder="방 코드" value="${esc(code)}">
-        <button class="btn" data-act="join">입장</button>
-      </div>
-      <button class="btn line" data-act="create">방 만들기</button>
-      <p class="err" id="err">${esc(err)}</p>
-    </section>`;
-  const codeIn = document.getElementById('code');
-  codeIn.addEventListener('input', () => {
-    const v = codeIn.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
-    if (v !== codeIn.value) codeIn.value = v;
-  });
-  codeIn.addEventListener('keydown', e => { if (e.key === 'Enter') doJoin(); });
-  document.getElementById('name').focus();
-}
-
-function readName() {
-  const n = document.getElementById('name').value.trim().replace(/\s+/g, ' ');
-  if (!n) { showErr('이름을 적어 주세요'); return null; }
-  localStorage.setItem(NAME_KEY, n);
-  return n;
-}
-function showErr(t) { const e = document.getElementById('err'); if (e) e.textContent = t; }
-
-let homeBusy = false;
-async function doCreate() {
-  if (homeBusy || !st.me) return;
-  const name = readName(); if (!name) return;
-  homeBusy = true; showErr('');
-  try {
+const shell = startShell({
+  col: COL, max: MAX, nameKey: 'mafia-name',
+  hero: '<h1>마피아</h1>',
+  init: () => {
     const set = { mafia: 1, police: true, doctor: true, night: 40, day: 120, vote: 30, reveal: false };
     EXTRA.forEach(k => { set[k] = false; });
-    const code = await C.createRoom(COL, st.me, name, {
-      set, order: [], d: 0, alive: {}, until: 0, news: [], res: null, muted: null
-    });
-    enter(code);
-  } catch (e) { showErr(C.errText(e)); }
-  homeBusy = false;
-}
-
-async function doJoin() {
-  if (homeBusy || !st.me) return;
-  const name = readName(); if (!name) return;
-  const code = document.getElementById('code').value.trim().toUpperCase();
-  if (!C.CODE_RE.test(code)) return showErr('방 코드 4자리를 확인해 주세요');
-  homeBusy = true; showErr('');
-  try {
-    await C.joinRoom(COL, code, st.me, name, MAX);
-    enter(code);
-  } catch (e) { showErr(C.errText(e)); }
-  homeBusy = false;
-}
+    return { set, order: [], d: 0, alive: {}, until: 0, news: [], res: null, muted: null };
+  },
+  signedIn: u => { st.me = u; },
+  enter,
+  onHome: () => { st.key = 'home'; theme('night'); fx.bgm(null); if (V) V.unmount(); }
+});
+shell.boot();
 
 /* ---------- 방 ---------- */
 
 function enter(code) {
-  st.code = code;
-  st.key = '';
-  st.hidden = null;
+  Object.assign(st, { code, key: '', hidden: null, last: null, retry: {} });
   st.done.clear();
   setUrl(code);
-  st.R = C.watchRoom(COL, code, st.me, onChange, e => toast(C.errText(e)), () => leftRoom('방에서 내보내졌습니다'));
+  fx.fx.preload(EVENTS);
+  st.R = C.watchRoom(COL, code, st.me, onChange, e => toast(C.errText(e)), () => leftRoom('방장이 내보냈습니다'));
   sub('chat', 'chat', () => C.onSnapshot(
     C.query(C.collection(C.db, COL, code, 'chat'), C.orderBy('at'), C.limitToLast(80)),
     s => { st.msgs.chat = s.docs.map(d => d.data()); fillChat('chat'); }, e => console.error('chat', e.code)));
@@ -146,7 +64,7 @@ function leftRoom(msg = '') {
   st.msgs = { chat: [], mchat: [], lchat: [], gchat: [] };
   st.hostActs = {};
   setUrl('');
-  home(msg, '');
+  shell.home(msg, '');
 }
 
 // 키가 바뀔 때만 다시 구독한다. 키가 null이면 구독을 끊는다.
@@ -162,14 +80,19 @@ function sub(name, key, make) {
 function chatSub(kind, n) {
   return () => C.onSnapshot(
     C.query(C.collection(C.db, COL, st.code, kind), C.orderBy('at'), C.limitToLast(n)),
-    s => { const r = room(); st.msgs[kind] = s.docs.map(d => d.data()).filter(m => r && m.g === r.g); fillChat(kind); },
+    s => {
+      st.retry[kind] = 0;
+      const r = room();
+      st.msgs[kind] = s.docs.map(d => d.data()).filter(m => r && m.g === r.g);
+      fillChat(kind);
+    },
     e => {
       // 방장 화면은 저장이 끝나기 전에 바뀐 상태를 먼저 보므로 한발 일찍 붙었다가 거절될 수 있다. 잠시 뒤 다시 붙인다.
       console.error(kind, e.code);
-      const n = (st.retry[kind] || 0) + 1;
-      st.retry[kind] = n;
+      const k = (st.retry[kind] || 0) + 1;
+      st.retry[kind] = k;
       delete st.subs[kind];
-      if (n <= 3) setTimeout(onChange, 1200 * n);
+      if (k <= 3) setTimeout(onChange, 1200 * k);
     });
 }
 
@@ -221,6 +144,11 @@ function onChange() {
 
 /* ---------- 그리기 ---------- */
 
+const SCREENS = {
+  lobby: [lobbyHtml, fillLobby], night: [nightHtml, fillNight], day: [dayHtml, fillDay],
+  vote: [voteHtml, fillVote], end: [endHtml, fillEnd]
+};
+
 function render() {
   if (!st.R) return;
   const r = room();
@@ -230,6 +158,8 @@ function render() {
   }
   theme(r.phase === 'day' || r.phase === 'vote' ? 'day' : 'night');
   scenes(r);
+  const scr = SCREENS[r.phase];
+  if (!scr) return;
   const ro = myRole();
   const alive = isAlive(r, st.me);
   const key = [r.phase, r.g, r.d, ro ? ro.role : '-', ro && ro.joined ? 'J' : '', ro && ro.used ? 'U' : '',
@@ -239,39 +169,21 @@ function render() {
     // 단계가 바뀌면 맨 위부터 보이게
     const ph = `${r.phase}:${r.g}:${r.d || 0}`;
     if (st.ph !== ph) { st.ph = ph; scrollTo(0, 0); }
-    app.innerHTML = bar() + ({ lobby: lobbyHtml, night: nightHtml, day: dayHtml, vote: voteHtml, end: endHtml }[r.phase] || (() => ''))(r);
-    bindHold();
+    app.innerHTML = barHtml('마피아', st.code, chipHtml('3d', '3D', v3())) + scr[0](r);
+    bindHold(14);
     app.querySelectorAll('.chat input').forEach(inp => inp.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.isComposing) sendChat(inp.dataset.kind);
     }));
     Object.keys(st.msgs).forEach(fillChat);
     mountVillage();
   }
-  fill(r);
+  scr[1](r);
+  tick();
   feedVillage();
 }
 
-function bar() {
-  return `<header class="bar">
-    <span class="brand">마피아</span>
-    <button class="chip ghost${v3() ? ' on' : ''}" data-act="3d" aria-pressed="${v3()}">3D</button>
-    <button class="chip ghost${FX.sound() ? ' on' : ''}" data-act="sound" aria-pressed="${FX.sound()}">소리</button>
-    <button class="chip ghost${FX.scenes() ? ' on' : ''}" data-act="scene" aria-pressed="${FX.scenes()}">연출</button>
-    <button class="chip" data-act="copy" title="초대 링크 복사">${esc(st.code)}</button>
-    <button class="chip ghost" data-act="leave">나가기</button>
-  </header>`;
-}
-
-function setFill(name, html) {
-  const el = app.querySelector(`[data-fill="${name}"]`);
-  if (el && el.__html !== html) { el.innerHTML = html; el.__html = html; }
-}
-
-function fill(r) {
-  const f = { lobby: fillLobby, night: fillNight, day: fillDay, vote: fillVote, end: fillEnd }[r.phase];
-  if (f) f(r);
-  tick();
-}
+// 두 칸 배치: PC에서는 오른쪽에 채팅이 붙고, 휴대폰에서는 아래로 이어진다
+const cols = (cls, main, side) => `<section class="${cls} cols"><div class="main">${main}</div><aside class="side">${side}</aside></section>`;
 
 /* 3D 마을 */
 
@@ -311,53 +223,52 @@ function feedVillage() {
   V.update({
     phase: r.phase,
     houses: ids.map(u => ({ u, name: nameOf(u), alive: lobby || isAlive(r, u), me: u === st.me })),
-    votes, event: FX.busy() ? null : event
+    // 영상이 나오는 동안에는 마을 연출을 미뤘다가 영상이 끝나면 보여 준다
+    votes, event: fx.fx.busy() ? null : event
   });
 }
 
 /* 사건 영상과 소리 */
 
-FX.onIdle(() => feedVillage());
+fx.fx.onIdle(() => feedVillage());
 
 function scenes(r) {
-  const now = { code: st.code, g: r.g, phase: r.phase, d: r.d || 0 };
-  const L = st.lastPh;
-  const was = L && L.code === st.code && (L.g === r.g || L.phase === 'lobby') ? L : null;
-  st.lastPh = now;
   fx.bgm({ lobby: 'mafia-day', night: 'mafia-night', day: 'mafia-day', vote: 'mafia-day' }[r.phase] || null);
-  if (!st.pre) {
-    st.pre = true;
-    FX.preload(['mafia-start', 'mafia-night', 'mafia-killed', 'mafia-calm', 'mafia-exec', 'mafia-mwin', 'mafia-cwin', 'mafia-clown']);
-  }
+  const now = { code: st.code, g: r.g, phase: r.phase, d: r.d || 0 };
+  // 게임을 시작하면 판 번호가 오르므로, 대기실에서 넘어온 경우는 판 번호가 달라도 같은 흐름으로 본다
+  const L = st.last;
+  const was = L && L.code === st.code && (L.g === r.g || L.phase === 'lobby') ? L : null;
+  st.last = now;
   if (!was || (was.phase === r.phase && was.d === now.d)) return;
   const n = r.news || [], seed = `${st.code}:${r.g}:${now.d}`;
   const find = (k, d) => n.find(x => x.k === k && x.d === d);
-  const execAt = d => {
+  const play = (ev, title, sub, line = ev, after) => fx.play({ ev, seed, title, sub, line, after });
+  const killed = d => {
+    const k = find('kill', d);
+    if (k) play('mafia-killed', nameOf(k.u), KILL[k.c] || '사망');
+    return k;
+  };
+  const executed = d => {
     const x = find('exec', d);
-    if (x) fx.play({ ev: 'mafia-exec', seed, title: nameOf(x.u), sub: EXEC[x.c] || '처형', line: 'mafia-exec' });
+    if (x) play('mafia-exec', nameOf(x.u), EXEC[x.c] || '처형');
     return x;
   };
-  if (was.phase === 'lobby' && r.phase === 'night') return fx.play({ ev: 'mafia-start', seed, title: '밤 1', line: 'mafia-start', after: 'mafia-night' });
+  if (was.phase === 'lobby' && r.phase === 'night') return play('mafia-start', '밤 1', '', 'mafia-start', 'mafia-night');
   if (was.phase === 'night' && r.phase === 'day') {
-    const k = find('kill', now.d);
-    if (k) return fx.play({ ev: 'mafia-killed', seed, title: nameOf(k.u), sub: KILL[k.c] || '사망', line: 'mafia-killed' });
-    return fx.play({ ev: 'mafia-calm', seed, title: `낮 ${now.d}`, sub: '아무도 죽지 않았습니다', line: 'mafia-calm' });
+    if (!killed(now.d)) play('mafia-calm', `낮 ${now.d}`, '아무도 죽지 않았습니다');
+    return;
   }
   if (was.phase === 'day' && r.phase === 'vote') return fx.voice('mafia-vote');
   if (was.phase === 'vote' && r.phase === 'night') {
-    if (execAt(now.d - 1)) return fx.voice('mafia-night', 4.6);
+    if (executed(now.d - 1)) return fx.voice('mafia-night', 4.6);
     const im = find('immune', now.d - 1);
-    return fx.play({ ev: 'mafia-night', seed, title: `밤 ${now.d}`, sub: im ? `${nameOf(im.u)}, 정치인이라 처형을 피함` : '처형 없음', line: 'mafia-novote', after: 'mafia-night' });
+    return play('mafia-night', `밤 ${now.d}`, im ? `${nameOf(im.u)}, 정치인이라 처형을 피함` : '처형 없음', 'mafia-novote', 'mafia-night');
   }
   if (r.phase === 'end' && r.res) {
-    if (was.phase === 'vote') execAt(now.d);
-    if (was.phase === 'night') {
-      const k = find('kill', now.d);
-      if (k) fx.play({ ev: 'mafia-killed', seed, title: nameOf(k.u), sub: KILL[k.c] || '사망', line: 'mafia-killed' });
-    }
-    const w = r.res.win;
-    fx.play({ ev: { mafia: 'mafia-mwin', citizen: 'mafia-cwin', clown: 'mafia-clown' }[w] || 'mafia-cwin', seed,
-      title: { mafia: '마피아 승리', citizen: '시민 승리', clown: '광대 승리' }[w] || '', line: { mafia: 'mafia-mwin', citizen: 'mafia-cwin', clown: 'mafia-clown' }[w] });
+    if (was.phase === 'vote') executed(now.d);
+    if (was.phase === 'night') killed(now.d);
+    const w = WIN[r.res.win] || WIN.citizen;
+    play(w.ev, w.title);
   }
 }
 
@@ -415,19 +326,20 @@ async function sendChat(kind) {
   } catch (e) { inp.value = t; toast(C.errText(e)); }
 }
 
+const ghostHtml = () => `<h2 class="label">유령끼리</h2>${chatHtml('gchat', true, '죽은 사람에게만 보입니다')}`;
+
 /* 대기실 */
 
 function lobbyHtml() {
-  return `<section class="lobby">
+  return cols('lobby', `
     ${stage()}
     <div class="bigcode"><span>${esc(st.code)}</span><button class="chip" data-act="copy">초대 링크 복사</button></div>
     <h2 class="label" data-fill="count"></h2>
     <ul class="people" data-fill="people"></ul>
     <div data-fill="settings"></div>
-    <div class="foot" data-fill="start"></div>
+    <div class="foot" data-fill="start"></div>`, `
     <h2 class="label">채팅</h2>
-    ${chatHtml('chat', true, '메시지')}
-  </section>`;
+    ${chatHtml('chat', true, '메시지')}`);
 }
 
 function rulesProblem(r, n) {
@@ -440,6 +352,9 @@ function rulesProblem(r, n) {
   return '';
 }
 
+const STEP_LABEL = { mafia: '마피아', night: '밤', day: '낮 토론', vote: '투표' };
+const sec = v => (v >= 60 ? `${Math.floor(v / 60)}분${v % 60 ? ' ' + (v % 60) + '초' : ''}` : `${v}초`);
+
 function fillLobby(r) {
   const act = R().active();
   setFill('count', `참가자 ${act.length}`);
@@ -450,26 +365,27 @@ function fillLobby(r) {
       ${amHost() && u !== st.me ? `<button class="kick" data-act="kick" data-u="${u}" aria-label="내보내기">×</button>` : ''}
     </li>`).join(''));
   const s = r.set, host = amHost();
-  const step = (k, v, lo, hi, by, fmt) => `<div class="row"><span>${{ mafia: '마피아', night: '밤', day: '낮 토론', vote: '투표' }[k]}</span>
-    ${host ? `<div class="stepper"><button data-act="step" data-k="${k}" data-d="${-by}" data-lo="${lo}" data-hi="${hi}" ${v <= lo ? 'disabled' : ''}>−</button>
-      <b>${fmt(v)}</b><button data-act="step" data-k="${k}" data-d="${by}" data-lo="${lo}" data-hi="${hi}" ${v >= hi ? 'disabled' : ''}>+</button></div>`
-      : `<b class="ro">${fmt(v)}</b>`}</div>`;
+  const step = (k, lo, hi, by, fmt) => {
+    const v = s[k];
+    const btn = (d, off) => `<button data-act="step" data-k="${k}" data-d="${d}" data-lo="${lo}" data-hi="${hi}" ${off ? 'disabled' : ''}>${d < 0 ? '−' : '+'}</button>`;
+    return `<div class="row"><span>${STEP_LABEL[k]}</span>
+      ${host ? `<div class="stepper">${btn(-by, v <= lo)}<b>${fmt(v)}</b>${btn(by, v >= hi)}</div>` : `<b class="ro">${fmt(v)}</b>`}</div>`;
+  };
   const sw = (k, label, on = '있음', off = '없음') => `<div class="row"><span>${label}</span>
     ${host ? `<button class="switch${s[k] ? ' on' : ''}" data-act="toggle" data-k="${k}" role="switch" aria-checked="${!!s[k]}"><i></i></button>`
       : `<b class="ro">${s[k] ? on : off}</b>`}</div>`;
-  const sec = v => (v >= 60 ? `${Math.floor(v / 60)}분${v % 60 ? ' ' + (v % 60) + '초' : ''}` : `${v}초`);
   const extras = EXTRA.filter(k => s[k]).map(k => ROLE[k] + (k === 'lover' ? ' 2명' : ''));
   setFill('settings', `<div class="rows">
-    ${step('mafia', s.mafia, 1, 4, 1, v => `${v}명`)}
+    ${step('mafia', 1, 4, 1, v => `${v}명`)}
     ${sw('police', '경찰')}
     ${sw('doctor', '의사')}
-    ${step('night', s.night, 20, 120, 10, sec)}
-    ${step('day', s.day, 30, 300, 30, sec)}
-    ${step('vote', s.vote, 15, 90, 15, sec)}
+    ${step('night', 20, 120, 10, sec)}
+    ${step('day', 30, 300, 30, sec)}
+    ${step('vote', 15, 90, 15, sec)}
     ${sw('reveal', '죽으면 직업 공개', '공개', '비공개')}
   </div>
   ${host
-    ? `<h2 class="label">추가 직업</h2><div class="rows">${EXTRA.map(k => sw(k, `<span class="role ${k}">${ROLE[k]}</span>${k === 'lover' ? ' <span class="dim">2명</span>' : ''}`)).join('')}</div>`
+    ? `<h2 class="label">추가 직업</h2><div class="rows extra">${EXTRA.map(k => sw(k, `<span class="role ${k}">${ROLE[k]}</span>${k === 'lover' ? ' <span class="dim">2명</span>' : ''}`)).join('')}</div>`
     : `<div class="rows"><div class="row"><span>추가 직업</span><b class="ro">${extras.length ? extras.join(', ') : '없음'}</b></div></div>`}`);
   const prob = rulesProblem(r, act.length);
   setFill('start', host
@@ -490,16 +406,17 @@ function cardHtml(r) {
 }
 
 function roleNote(ro) {
+  const names = us => (us || []).map(u => esc(nameOf(u))).join(', ');
   const list = (xs, f) => (xs || []).map(f).join('<br>');
   switch (ro.role) {
-    case 'mafia': return ro.mates.length ? `동료 ${ro.mates.map(u => esc(nameOf(u))).join(', ')}` : '동료 없음';
+    case 'mafia': return ro.mates.length ? `동료 ${names(ro.mates)}` : '동료 없음';
     case 'police': return list(ro.checks, c => `${esc(nameOf(c.t))} ${c.m ? '<b class="red">마피아</b>' : '시민 편'}`);
     case 'doctor': return '밤마다 한 명을 살림';
     case 'soldier': return ro.used ? '방탄복을 이미 썼음' : '습격을 한 번 버팀';
     case 'reporter': return ro.used ? '특종을 이미 냈음' : '한 번, 고른 사람의 직업을 아침에 공개';
     case 'politician': return '투표로 처형되지 않음, 내 표는 2표';
     case 'medium': return list(ro.checks, c => `${esc(nameOf(c.t))} ${ROLE[c.role]}`) || '밤마다 죽은 사람 한 명의 직업 확인';
-    case 'lover': return `연인 ${ro.mates.map(u => esc(nameOf(u))).join(', ')}`;
+    case 'lover': return `연인 ${names(ro.mates)}`;
     case 'thug': return '고른 사람은 다음 날 투표 못 함';
     case 'spy': return (ro.joined ? '<b class="red">마피아와 합류함</b><br>' : '마피아 편, 마피아를 찾으면 합류<br>')
       + list(ro.checks, c => `${esc(nameOf(c.t))} ${ROLE[c.role]}`);
@@ -515,42 +432,19 @@ function faceHtml() {
   return `<span class="role ${ro.role}">${ROLE[ro.role]}</span>${note ? `<small>${note}</small>` : ''}`;
 }
 
-function bindHold() {
-  const c = app.querySelector('[data-hold]');
-  if (!c) return;
-  const on = e => { e.preventDefault(); c.classList.add('open'); };
-  const off = () => { c.classList.remove('open'); c.style.removeProperty('--rx'); c.style.removeProperty('--ry'); };
-  c.addEventListener('pointerdown', on);
-  ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => c.addEventListener(ev, off));
-  // 누른 채 움직이면 카드가 따라 기운다
-  c.addEventListener('pointermove', e => {
-    const b = c.getBoundingClientRect();
-    c.style.setProperty('--ry', `${((e.clientX - b.left) / b.width - 0.5) * 14}deg`);
-    c.style.setProperty('--rx', `${-((e.clientY - b.top) / b.height - 0.5) * 14}deg`);
-  });
-  c.addEventListener('contextmenu', e => e.preventDefault());
-  c.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); c.classList.add('open'); } });
-  c.addEventListener('keyup', off);
-  c.addEventListener('blur', off);
-}
-
-function headHtml(title) {
-  return `<div class="head"><h1>${title}</h1><span class="timer" data-timer></span></div>`;
-}
+const headHtml = title => `<div class="head"><h1>${title}</h1><span class="timer" data-timer></span></div>`;
 
 /* 밤 */
 
 function nightAction(r) {
   const ro = myRole();
-  if (!inGame()) return null;
-  if (!isAlive(r, st.me)) return null;
+  if (!inGame() || !isAlive(r, st.me)) return null;
   if (!ro) return { title: '', list: [] };
-  const alive = aliveList(r);
-  const others = alive.filter(u => u !== st.me);
+  const others = aliveList(r).filter(u => u !== st.me);
   const dead = r.order.filter(u => !isAlive(r, u));
   switch (ro.role) {
     case 'mafia': return { title: '죽일 사람', list: others.filter(u => !ro.mates.includes(u)) };
-    case 'doctor': return { title: '살릴 사람', list: alive };
+    case 'doctor': return { title: '살릴 사람', list: aliveList(r) };
     case 'police': return { title: '조사할 사람', list: others };
     case 'reporter': if (!ro.used) return { title: '특종 낼 사람', list: others }; break;
     case 'medium': if (dead.length) return { title: '불러낼 사람', list: dead }; break;
@@ -564,23 +458,19 @@ function nightHtml(r) {
   const ro = myRole();
   const a = nightAction(r);
   const alive = isAlive(r, st.me);
-  const killer = ro && ro.role === 'mafia' && alive;
-  return `<section class="play">
+  return cols('play', `
     ${headHtml(`밤 ${r.d}`)}
     ${stage()}
     <div class="news" data-fill="news"></div>
     ${cardHtml(r)}
-    ${killer ? '<h2 class="label">사인</h2><div class="causes" data-fill="causes"></div>' : ''}
+    ${ro && ro.role === 'mafia' && alive ? '<h2 class="label">사인</h2><div class="causes" data-fill="causes"></div>' : ''}
     ${a ? `<h2 class="label">${a.title}</h2><div class="grid" data-fill="targets"></div>`
         : `<p class="quiet">${inGame() ? '죽었습니다' : '관전 중'}</p>`}
+    <div class="foot" data-fill="host"></div>`, `
     ${mafiaSide(ro) && alive ? `<h2 class="label">마피아끼리</h2>${chatHtml('mchat', true, '같은 편에게만 보입니다')}` : ''}
     ${ro && ro.role === 'lover' && alive ? `<h2 class="label">연인끼리</h2>${chatHtml('lchat', true, '연인에게만 보입니다')}` : ''}
-    ${ghost(r) ? ghostHtml() : ''}
-    <div class="foot" data-fill="host"></div>
-  </section>`;
+    ${ghost(r) ? ghostHtml() : ''}`);
 }
-
-const ghostHtml = () => `<h2 class="label">유령끼리</h2>${chatHtml('gchat', true, '죽은 사람에게만 보입니다')}`;
 
 // 같은 방, 같은 밤이면 마피아 모두에게 같은 사인 3개가 보인다
 function seeded(str) {
@@ -609,23 +499,22 @@ function chosenCause(r) {
 
 // 밤 화면 위에 바로 전 투표 결과를 띄운다
 function lastVote(r) {
-  const n = r.news.filter(x => x.d === r.d - 1 && (x.k === 'exec' || x.k === 'novote' || x.k === 'immune'));
-  return n.map(x => `<p>${newsText(x)}</p>`).join('');
+  return r.news.filter(x => x.d === r.d - 1 && ['exec', 'novote', 'immune'].includes(x.k))
+    .map(x => `<p>${newsText(x)}</p>`).join('');
 }
 
 function fillNight(r) {
+  const ro = myRole();
+  const a = nightAction(r);
   setFill('news', lastVote(r));
   setFill('face', faceHtml());
-  const a = nightAction(r);
-  const ro = myRole();
   if (ro && ro.role === 'mafia' && isAlive(r, st.me)) {
     const c = chosenCause(r);
     setFill('causes', causeOpts(r).map(i => `<button class="cause${i === c ? ' on' : ''}" data-act="cause" data-i="${i}">${esc(KILL[i])}</button>`).join(''));
   }
   if (a) {
     const team = ro && ro.role === 'mafia' && cur(st.team, r) ? st.team : null;
-    const mine = cur(st.myAct, r) ? st.myAct.t : null;
-    const chosen = team ? team.t : mine;
+    const chosen = team ? team.t : (cur(st.myAct, r) ? st.myAct.t : null);
     setFill('targets', a.list.map(u => `<button class="pick${chosen === u ? ' on' : ''}${isAlive(r, u) ? '' : ' gone'}" data-act="night" data-u="${u}">
         ${esc(nameOf(u))}${team && team.t === u && team.by !== st.me ? `<small>${esc(nameOf(team.by))}</small>` : ''}</button>`).join(''));
   }
@@ -643,7 +532,7 @@ function newsText(n) {
     case 'armor': return esc(ARMOR[n.c] || ARMOR[0]);
     case 'none': return '조용한 밤';
     case 'report': return `특종! ${who}의 직업은 <b class="role ${n.role}">${ROLE[n.role]}</b>`;
-    case 'threat': return `${who}, 건달에게 협박당해 오늘 투표 못 함`;
+    case 'threat': return `${who}, 건달에게 협박받아 오늘 투표 못 함`;
     case 'exec': return `${who}, ${esc(EXEC[n.c] || '처형')}${role}`;
     case 'immune': return `${who}, 정치인이라 처형을 피함`;
     case 'novote': return `처형 없음 <span class="dim">(${{ tie: '동점', skip: '기권이 많음', none: '표 없음' }[n.why] || ''})</span>`;
@@ -653,33 +542,28 @@ function newsText(n) {
 }
 
 function dayHtml(r) {
-  return `<section class="play">
+  return cols('play', `
     ${headHtml(`낮 ${r.d}`)}
     ${stage()}
     <div class="news" data-fill="news"></div>
     ${cardHtml(r)}
     <h2 class="label">생존자</h2>
     <div class="alive" data-fill="alive"></div>
+    <div class="foot" data-fill="host"></div>`, `
     <h2 class="label">토론</h2>
     ${chatHtml('chat', isAlive(r, st.me), '메시지')}
-    ${ghost(r) ? ghostHtml() : ''}
-    <div class="foot" data-fill="host"></div>
-  </section>`;
+    ${ghost(r) ? ghostHtml() : ''}`);
 }
 
 function morning(r) {
-  const today = r.news.filter(n => n.d === r.d && (NIGHT_NEWS.includes(n.k) || n.k === 'left'));
-  return today.map(n => `<p>${newsText(n)}</p>`).join('') || '<p>조용한 밤</p>';
-}
-
-function aliveHtml(r) {
-  return r.order.map(u => `<span class="who${isAlive(r, u) ? '' : ' gone'}">${esc(nameOf(u))}</span>`).join('');
+  return r.news.filter(n => n.d === r.d && (NIGHT_NEWS.includes(n.k) || n.k === 'left'))
+    .map(n => `<p>${newsText(n)}</p>`).join('') || '<p>조용한 밤</p>';
 }
 
 function fillDay(r) {
   setFill('news', morning(r));
   setFill('face', faceHtml());
-  setFill('alive', aliveHtml(r));
+  setFill('alive', r.order.map(u => `<span class="who${isAlive(r, u) ? '' : ' gone'}">${esc(nameOf(u))}</span>`).join(''));
   setFill('host', amHost() ? '<button class="btn line" data-act="skip">바로 투표</button>' : '');
 }
 
@@ -690,22 +574,21 @@ function votedNow(r, u) {
   return v && v.g === r.g && v.d === r.d ? v.t : null;
 }
 const voters = r => aliveList(r).filter(u => u !== r.muted);
+const canVote = r => isAlive(r, st.me) && r.muted !== st.me;
 
 function voteHtml(r) {
-  const can = isAlive(r, st.me) && r.muted !== st.me;
-  return `<section class="play">
+  return cols('play', `
     ${headHtml(`투표 ${r.d}`)}
     ${stage()}
     <p class="sub" data-fill="count"></p>
     ${cardHtml(r)}
     <div class="grid" data-fill="ballot"></div>
-    ${can ? '<button class="btn line skipvote" data-act="ballot" data-u="skip" data-fill="skipbtn">기권</button>' : ''}
-    ${r.muted === st.me && isAlive(r, st.me) ? '<p class="quiet">협박당해 오늘은 투표 못 함</p>' : ''}
+    ${canVote(r) ? '<button class="btn line skipvote" data-act="ballot" data-u="skip" data-fill="skipbtn">기권</button>' : ''}
+    ${r.muted === st.me && isAlive(r, st.me) ? '<p class="quiet">협박받아 오늘은 투표 못 함</p>' : ''}
+    <div class="foot" data-fill="host"></div>`, `
     <h2 class="label">토론</h2>
     ${chatHtml('chat', isAlive(r, st.me), '메시지')}
-    ${ghost(r) ? ghostHtml() : ''}
-    <div class="foot" data-fill="host"></div>
-  </section>`;
+    ${ghost(r) ? ghostHtml() : ''}`);
 }
 
 function fillVote(r) {
@@ -716,7 +599,7 @@ function fillVote(r) {
   setFill('count', `${done} / ${vs.length} 투표함`);
   setFill('face', faceHtml());
   const my = votedNow(r, st.me);
-  const can = isAlive(r, st.me) && r.muted !== st.me;
+  const can = canVote(r);
   setFill('ballot', aliveList(r).filter(u => u !== st.me).map(u => `<button class="pick${my === u ? ' on' : ''}" data-act="ballot" data-u="${u}" ${can ? '' : 'disabled'}>
       ${esc(nameOf(u))}<span class="votes">${tally[u] ? '●'.repeat(tally[u]) : ''}</span></button>`).join(''));
   const sk = app.querySelector('.skipvote');
@@ -728,13 +611,13 @@ function fillVote(r) {
 /* 끝 */
 
 function endHtml() {
-  return `<section class="play">
+  return cols('play', `
     ${stage()}
     <div data-fill="res"></div>
-    <div class="foot" data-fill="host"></div>
+    <div class="foot" data-fill="host"></div>`, `
+    <div data-fill="endlog"></div>
     <h2 class="label">채팅</h2>
-    ${chatHtml('chat', true, '메시지')}
-  </section>`;
+    ${chatHtml('chat', true, '메시지')}`);
 }
 
 const SIDE = { mafia: 0, spy: 0, clown: 1 };
@@ -743,14 +626,13 @@ function fillEnd(r) {
   const x = r.res;
   if (!x) return;
   const order = r.order.slice().sort((a, b) => (SIDE[x.roles[a]] ?? 2) - (SIDE[x.roles[b]] ?? 2));
-  const title = { mafia: '마피아 승리', citizen: '시민 승리', clown: '광대 승리' }[x.win];
   setFill('res', `
-    <div class="verdict ${x.win}">${title}</div>
+    <div class="verdict ${x.win}">${(WIN[x.win] || WIN.citizen).title}</div>
     ${x.win === 'clown' ? `<p class="sub">${esc(nameOf(x.clown))}, 처형당하는 데 성공</p>` : ''}
     <ul class="roles">${order.map(u => `<li class="${isAlive(r, u) ? '' : 'gone'}">
       <span class="nm">${esc(nameOf(u))}${u === st.me ? ' <em>나</em>' : ''}</span>
-      <span class="role ${x.roles[u]}">${ROLE[x.roles[u]]}</span></li>`).join('')}</ul>
-    <h2 class="label">기록</h2>
+      <span class="role ${x.roles[u]}">${ROLE[x.roles[u]]}</span></li>`).join('')}</ul>`);
+  setFill('endlog', `<h2 class="label">기록</h2>
     <ol class="log2">${r.news.map(n => `<li><span class="dim">${n.k === 'left' ? '' : (NIGHT_NEWS.includes(n.k) ? '밤' : '낮') + ' ' + n.d}</span> ${newsText(n)}</li>`).join('')}</ol>`);
   setFill('host', amHost() ? '<button class="btn" data-act="lobby">다시 하기</button>' : '<p class="dim center">대기 중</p>');
 }
@@ -759,18 +641,12 @@ function fillEnd(r) {
 
 app.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]');
-  if (!b || b.disabled) return;
+  if (!b || b.disabled || !st.R) return;
   const a = b.dataset.act;
   try {
-    if (a === 'create') return await doCreate();
-    if (a === 'join') return await doJoin();
-    if (a === 'copy') return await copyLink(b);
+    if (toggleFx(a, b)) return;
+    if (a === 'copy') return await copyLink(b, st.code);
     if (a === 'leave') return await leave();
-    if (a === 'sound' || a === 'scene') {
-      const on = FX.toggle(a);
-      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
-      return;
-    }
     if (a === '3d') {
       localStorage.setItem(V3_KEY, v3() ? 'off' : 'on');
       st.key = '';
@@ -781,7 +657,7 @@ app.addEventListener('click', async e => {
     if (a === 'cause') return await causePick(Number(b.dataset.i));
     if (a === 'ballot') {
       const r = room();
-      if (r.phase !== 'vote' || !isAlive(r, st.me) || r.muted === st.me) return;
+      if (r.phase !== 'vote' || !canVote(r)) return;
       return await C.updateDoc(R().ref('players', st.me), { vote: { g: r.g, d: r.d, t: b.dataset.u } });
     }
     if (!amHost()) return;
@@ -794,16 +670,9 @@ app.addEventListener('click', async e => {
     }
     if (a === 'toggle') return await C.updateDoc(R().ref(), { ['set.' + b.dataset.k]: !r.set[b.dataset.k] });
     if (a === 'start') return await start();
-    if (a === 'skip') return await skipPhase();
+    if (a === 'skip') return nextPhase(r);
     if (a === 'lobby') return await toLobby();
   } catch (err) { toast(C.errText(err)); }
-});
-
-app.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && !e.isComposing && e.target.id === 'name' && st.key === 'home') {
-    const c = document.getElementById('code');
-    if (c && c.value.trim()) doJoin(); else doCreate();
-  }
 });
 
 async function nightPick(u) {
@@ -823,35 +692,12 @@ async function causePick(i) {
   else render();
 }
 
-async function copyLink(b) {
-  const link = inviteLink();
-  try {
-    await navigator.clipboard.writeText(link);
-  } catch {
-    prompt('초대 링크', link);
-    return;
-  }
-  const t = b.textContent;
-  b.textContent = '복사됨';
-  setTimeout(() => { b.textContent = t; }, 1200);
-}
-
 async function leave() {
   const r = room();
   if (r && r.phase !== 'lobby' && r.phase !== 'end' && inGame() && !confirm('게임에서 나갈까요?')) return;
   const c = st.R;
-  try { await c.leave(); } catch (e) { c.stop(); }
+  try { await c.leave(); } catch { c.stop(); }
   leftRoom('');
-}
-
-let toastT;
-function toast(t) {
-  let el = document.getElementById('toast');
-  if (!el) { el = document.createElement('div'); el.id = 'toast'; document.body.appendChild(el); }
-  el.textContent = t;
-  el.classList.add('show');
-  clearTimeout(toastT);
-  toastT = setTimeout(() => el.classList.remove('show'), 2600);
 }
 
 /* ---------- 방장 진행 ---------- */
@@ -865,12 +711,6 @@ async function hidden() {
   return st.hidden;
 }
 
-function once(key, fn) {
-  if (st.done.has(key)) return;
-  st.done.add(key);
-  Promise.resolve().then(fn).catch(e => { st.done.delete(key); toast(C.errText(e)); });
-}
-
 // 마피아가 다 죽으면 시민 승리, 마피아 편(스파이 포함)이 나머지 이상이면 마피아 승리
 function winner(alive, roles) {
   const live = Object.keys(alive).filter(u => alive[u]);
@@ -881,36 +721,30 @@ function winner(alive, roles) {
   return null;
 }
 
+// 단계마다 할 일. 시간이 다 되거나 모두 고르면 방장 화면이 다음으로 넘긴다.
+const PHASE_STEP = { night: () => resolveNight, day: () => startVote, vote: () => resolveVote };
+
+function nextPhase(r) {
+  const f = PHASE_STEP[r.phase];
+  if (f) once(`${r.phase}${r.g}:${r.d}`, f());
+}
+
 function direct() {
   if (!amHost()) return;
   const r = room();
-  if (!r || r.phase === 'lobby' || r.phase === 'end') return;
+  if (!r || !PHASE_STEP[r.phase]) return;
   const gone = r.order.filter(u => isAlive(r, u) && isOut(u));
   if (gone.length) return once(`left${r.g}:${r.phase}:${r.d}:${gone.join(',')}`, () => markLeft(gone));
-  const now = R().now();
-  const key = `${r.phase}${r.g}:${r.d}`;
-  if (r.phase === 'night') {
-    const all = aliveList(r).every(u => cur(st.hostActs[u], r));
-    if (now >= r.until || all) once(key, resolveNight);
-  } else if (r.phase === 'day') {
-    if (now >= r.until) once(key, startVote);
-  } else if (r.phase === 'vote') {
-    const all = voters(r).every(u => votedNow(r, u));
-    if (now >= r.until || all) once(key, resolveVote);
-  }
-}
-
-function skipPhase() {
-  const r = room();
-  const key = `${r.phase}${r.g}:${r.d}`;
-  if (r.phase === 'night') once(key, resolveNight);
-  else if (r.phase === 'day') once(key, startVote);
-  else if (r.phase === 'vote') once(key, resolveVote);
+  const late = R().now() >= r.until;
+  const all = r.phase === 'night' ? aliveList(r).every(u => cur(st.hostActs[u], r))
+    : r.phase === 'vote' ? voters(r).every(u => votedNow(r, u)) : false;
+  if (late || all) nextPhase(r);
 }
 
 async function start() {
   const r = room();
   const ps = R().active();
+  if (r.phase !== 'lobby') return;
   if (rulesProblem(r, ps.length)) return;
   const s = r.set;
   const deck = [];
@@ -949,7 +783,7 @@ async function start() {
 }
 
 // 게임이 끝났으면 끝 화면으로, 아니면 다음 단계로
-function advance(r, h, alive, news, next) {
+function advance(h, alive, news, next) {
   const win = winner(alive, h.roles);
   const up = { alive, news };
   if (win) Object.assign(up, { phase: 'end', until: 0, muted: null, res: { win, roles: h.roles } });
@@ -962,7 +796,7 @@ async function markLeft(gone) {
   const alive = { ...r.alive };
   const news = r.news.slice();
   gone.forEach(u => { alive[u] = false; news.push({ d: r.d, k: 'left', u }); });
-  await C.updateDoc(R().ref(), advance(r, h, alive, news, {}));
+  await C.updateDoc(R().ref(), advance(h, alive, news, {}));
 }
 
 const rand = n => C.randInt(n);
@@ -1049,7 +883,7 @@ async function resolveNight() {
   if (used.armor !== !!hu.armor || used.report !== !!hu.report || joined !== !!h.joined) {
     b.update(R().ref('hidden', 'state'), { used, joined });
   }
-  b.update(R().ref(), advance(r, h, alive, news, { phase: 'day', muted, until: R().now() + r.set.day * 1000 }));
+  b.update(R().ref(), advance(h, alive, news, { phase: 'day', muted, until: R().now() + r.set.day * 1000 }));
   await b.commit();
   st.hidden = { ...h, used, joined };
 }
@@ -1091,7 +925,7 @@ async function resolveVote() {
   } else {
     news.push({ d: r.d, k: 'novote', why: max === 0 ? (skips ? 'skip' : 'none') : (top.length > 1 ? 'tie' : 'skip') });
   }
-  await C.updateDoc(R().ref(), advance(r, h, alive, news, next));
+  await C.updateDoc(R().ref(), advance(h, alive, news, next));
 }
 
 async function toLobby() {

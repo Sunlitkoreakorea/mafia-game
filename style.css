@@ -216,3 +216,25 @@ body.day .verdict.clown { color: #b8860b; }
   .bar { gap: 5px; }
   .bar .chip { padding: 0 9px; font-size: 13px; }
 }
+
+/* PC: 넓은 화면에서는 왼쪽에 게임, 오른쪽에 채팅 */
+.cols .side:empty { display: none; }
+@media (min-width: 900px) {
+  #app { max-width: 1180px; padding-left: 32px; padding-right: 32px; }
+  .home { max-width: 440px; margin: 0 auto; padding-top: 14vh; }
+  .bar { margin-bottom: 26px; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 44px; align-items: start; }
+  .cols:has(> .side:empty) { grid-template-columns: minmax(0, 720px); justify-content: center; }
+  .side { position: sticky; top: 24px; }
+  .side > .label:first-child, .side > div:first-child > .label:first-child { margin-top: 0; }
+  .side .chat .log { height: min(52vh, 520px); }
+  .stage { height: clamp(320px, 40vh, 440px); margin: 0 0 18px; border: 1px solid var(--line); border-radius: 14px; }
+  .lobby .stage { margin-top: 0; }
+  .card { height: 180px; }
+  .card .role { font-size: 48px; }
+  .grid { grid-template-columns: repeat(3, 1fr); }
+  .rows.extra { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
+  .bigcode span { font-size: 72px; }
+  .head h1 { font-size: 42px; }
+  .verdict { font-size: 58px; }
+}
