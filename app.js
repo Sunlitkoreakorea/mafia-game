@@ -259,7 +259,10 @@ function chatHtml(kind, can, hint) {
 function fillChat(kind) {
   const log = app.querySelector(`[data-log="${kind}"]`);
   if (!log) return;
-  const list = kind === 'chat' ? st.chat : st.mchat;
+  const r = room();
+  // 게임 중에는 이번 판 대화만 보인다
+  const list = kind === 'mchat' ? st.mchat
+    : (r && r.phase !== 'lobby' ? st.chat.filter(m => m.g === r.g) : st.chat);
   const near = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
   const html = list.map(m =>
     `<p class="${m.u === st.me ? 'mine' : ''}"><b>${esc(m.n)}</b>${esc(m.t)}</p>`).join('') || '<p class="dim">조용합니다</p>';
@@ -397,6 +400,7 @@ function nightHtml(r) {
   const mafia = ro && ro.role === 'mafia' && isAlive(r, st.me);
   return `<section class="play">
     ${headHtml(`밤 ${r.d}`)}
+    <div class="news" data-fill="news"></div>
     ${cardHtml(r)}
     ${a ? `<h2 class="label">${a.title}</h2><div class="grid" data-fill="targets"></div>`
         : `<p class="quiet">${inGame() ? '죽었습니다' : '관전 중'}</p>`}
@@ -405,7 +409,14 @@ function nightHtml(r) {
   </section>`;
 }
 
+// 밤 화면 위에 바로 전 투표 결과를 띄운다
+function lastVote(r) {
+  const n = r.news.filter(x => x.d === r.d - 1 && (x.k === 'exec' || x.k === 'novote'));
+  return n.map(x => `<p>${newsText(x)}</p>`).join('');
+}
+
 function fillNight(r) {
+  setFill('news', lastVote(r));
   setFill('face', faceHtml());
   const a = nightAction(r);
   if (a) {

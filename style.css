@@ -163,3 +163,4 @@ body.day .roles .role.doctor { color: #1d9a63; }
   opacity: 0; pointer-events: none; transition: .2s; max-width: 90vw;
 }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }
+.news:empty { display: none; }
