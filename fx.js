@@ -1,7 +1,8 @@
 // 사건 영상, 효과음, 진행자 목소리, 배경 음악. 라이어 게임과 마피아가 같이 쓴다.
 // 영상은 소리 없이 재생하고, 소리는 Web Audio로 따로 낸다(휴대폰에서도 첫 탭 뒤엔 언제든 나게).
 
-const HIT = {"liar-start":{"hit":18,"styles":[2],"n":1},"liar-vote":{"hit":66,"styles":[0],"n":1},"liar-caught":{"hit":30,"styles":[0,1,2],"n":3},"liar-wrong":{"hit":36,"styles":[0,1,2],"n":3},"liar-kill":{"hit":30,"styles":[0,1,2],"n":3},"liar-escape":{"hit":40,"styles":[0,1,2],"n":3},"mafia-start":{"hit":30,"styles":[2],"n":1},"mafia-night":{"hit":22,"styles":[2],"n":1},"mafia-calm":{"hit":28,"styles":[2],"n":1},"mafia-killed":{"hit":24,"styles":[0,1,2],"n":3},"mafia-exec":{"hit":40,"styles":[0,1,2],"n":3},"mafia-mwin":{"hit":20,"styles":[0,1,2],"n":3},"mafia-cwin":{"hit":20,"styles":[0,1,2],"n":3},"mafia-clown":{"hit":16,"styles":[0,1,2],"n":3}};
+// own: 사인 영상. 효과음도 영상마다 따로 있다(sfx/<이름>-<번호>.mp3)
+const HIT = {"liar-start":{"hit":18,"styles":[2],"n":1},"liar-vote":{"hit":66,"styles":[0],"n":1},"liar-caught":{"hit":30,"styles":[0,1,2],"n":3},"liar-wrong":{"hit":36,"styles":[0,1,2],"n":3},"liar-kill":{"hit":30,"styles":[0,1,2],"n":3},"liar-escape":{"hit":40,"styles":[0,1,2],"n":3},"mafia-start":{"hit":30,"styles":[2],"n":1},"mafia-night":{"hit":22,"styles":[2],"n":1},"mafia-calm":{"hit":28,"styles":[2],"n":1},"mafia-killed":{"hit":24,"styles":[0,1,2],"n":3},"mafia-exec":{"hit":40,"styles":[0,1,2],"n":3},"mafia-mwin":{"hit":20,"styles":[0,1,2],"n":3},"mafia-cwin":{"hit":20,"styles":[0,1,2],"n":3},"mafia-clown":{"hit":16,"styles":[0,1,2],"n":3},"x01":{"hit":34,"styles":[0],"n":1,"own":1},"k13":{"hit":40,"styles":[0],"n":1,"own":1},"suspense":{"hit":0,"styles":[0],"n":1,"own":1},"dead":{"hit":14,"styles":[0],"n":1,"own":1},"armor":{"hit":24,"styles":[0],"n":1,"own":1},"x00":{"hit":26,"styles":[0],"n":1,"own":1},"x02":{"hit":44,"styles":[0],"n":1,"own":1},"x03":{"hit":34,"styles":[0],"n":1,"own":1},"x04":{"hit":52,"styles":[0],"n":1,"own":1},"x05":{"hit":24,"styles":[0],"n":1,"own":1},"x06":{"hit":50,"styles":[0],"n":1,"own":1},"x07":{"hit":50,"styles":[0],"n":1,"own":1},"x08":{"hit":38,"styles":[0],"n":1,"own":1},"x09":{"hit":30,"styles":[0],"n":1,"own":1},"x10":{"hit":32,"styles":[0],"n":1,"own":1},"rv":{"hit":64,"styles":[0,1,2],"n":3,"own":1},"x11":{"hit":30,"styles":[0],"n":1,"own":1},"x12":{"hit":30,"styles":[0],"n":1,"own":1},"x13":{"hit":24,"styles":[0],"n":1,"own":1},"x14":{"hit":30,"styles":[0],"n":1,"own":1},"x15":{"hit":46,"styles":[0],"n":1,"own":1},"x16":{"hit":30,"styles":[0],"n":1,"own":1},"x17":{"hit":30,"styles":[0],"n":1,"own":1},"x18":{"hit":44,"styles":[0],"n":1,"own":1},"x19":{"hit":30,"styles":[0],"n":1,"own":1},"k00":{"hit":44,"styles":[0],"n":1,"own":1},"k01":{"hit":42,"styles":[0],"n":1,"own":1},"k02":{"hit":34,"styles":[0],"n":1,"own":1},"k03":{"hit":42,"styles":[0],"n":1,"own":1},"k04":{"hit":44,"styles":[0],"n":1,"own":1},"k05":{"hit":40,"styles":[0],"n":1,"own":1},"k06":{"hit":30,"styles":[0],"n":1,"own":1},"k07":{"hit":26,"styles":[0],"n":1,"own":1},"k08":{"hit":40,"styles":[0],"n":1,"own":1},"k09":{"hit":46,"styles":[0],"n":1,"own":1},"k10":{"hit":50,"styles":[0],"n":1,"own":1},"k11":{"hit":40,"styles":[0],"n":1,"own":1},"k12":{"hit":52,"styles":[0],"n":1,"own":1},"k14":{"hit":56,"styles":[0],"n":1,"own":1},"k15":{"hit":48,"styles":[0],"n":1,"own":1},"k16":{"hit":44,"styles":[0],"n":1,"own":1},"k17":{"hit":50,"styles":[0],"n":1,"own":1},"k18":{"hit":44,"styles":[0],"n":1,"own":1},"k19":{"hit":44,"styles":[0],"n":1,"own":1},"k20":{"hit":52,"styles":[0],"n":1,"own":1},"k21":{"hit":50,"styles":[0],"n":1,"own":1},"k22":{"hit":54,"styles":[0],"n":1,"own":1},"k23":{"hit":58,"styles":[0],"n":1,"own":1},"k24":{"hit":34,"styles":[0],"n":1,"own":1},"k25":{"hit":30,"styles":[0],"n":1,"own":1},"k26":{"hit":52,"styles":[0],"n":1,"own":1},"k27":{"hit":54,"styles":[0],"n":1,"own":1},"k28":{"hit":48,"styles":[0],"n":1,"own":1},"k29":{"hit":56,"styles":[0],"n":1,"own":1},"k30":{"hit":52,"styles":[0],"n":1,"own":1},"k31":{"hit":50,"styles":[0],"n":1,"own":1},"k32":{"hit":54,"styles":[0],"n":1,"own":1},"k33":{"hit":58,"styles":[0],"n":1,"own":1},"k34":{"hit":36,"styles":[0],"n":1,"own":1},"k35":{"hit":46,"styles":[0],"n":1,"own":1},"k36":{"hit":32,"styles":[0],"n":1,"own":1},"k37":{"hit":22,"styles":[0],"n":1,"own":1},"k38":{"hit":38,"styles":[0],"n":1,"own":1},"k39":{"hit":34,"styles":[0],"n":1,"own":1}};
 const base = new URL('./fx/', import.meta.url).href;
 const get = k => localStorage.getItem(k) !== 'off';
 
@@ -88,7 +89,8 @@ function preload(events) {
     for (const ev of events) {
       if (!HIT[ev]) continue;
       for (const s of HIT[ev].styles) await video(`${ev}-${s}`).catch(() => {});
-      await audio(`sfx/${ev}.mp3`).catch(() => {});
+      for (const s of HIT[ev].own ? HIT[ev].styles : []) await audio(`sfx/${ev}-${s}.mp3`).catch(() => {});
+      if (!HIT[ev].own) await audio(`sfx/${ev}.mp3`).catch(() => {});
     }
   });
 }
@@ -132,7 +134,7 @@ function duck(on) {
   musicGain.gain.setTargetAtTime(on ? 0.12 : 0.55, ctx.currentTime, on ? 0.08 : 0.6);
 }
 
-// item: { ev, seed, title, sub, line, after }
+// item: { ev, seed, title, sub, line, after, v(영상 번호를 직접 고를 때), low(글자를 아래쪽에) }
 export function play(item) {
   if (!fx.scenes()) { if (item.line) voice(item.line); if (item.after) voice(item.after, 2.2); return; }
   queue.push(item);
@@ -147,7 +149,8 @@ function skip(all) {
 async function next() {
   const item = queue.shift();
   if (!item) { playing = null; duck(false); if (onIdle) onIdle(); return; }
-  const name = pick(item.ev, item.seed);
+  if (!HIT[item.ev]) return next();
+  const name = Number.isInteger(item.v) ? `${item.ev}-${item.v}` : pick(item.ev, item.seed);
   const hit = HIT[item.ev].hit / 30;
   const el = document.createElement('div');
   el.className = 'pfx';
@@ -156,6 +159,7 @@ async function next() {
   el.querySelector('b').textContent = item.title || '';
   el.querySelector('span').textContent = item.sub || '';
   if (item.tone) el.dataset.tone = item.tone;
+  if (item.low) el.classList.add('low');
   const v = el.querySelector('video');
   let done = false, timer = 0;
   const srcs = [];
@@ -180,7 +184,7 @@ async function next() {
   } else el.classList.add('novideo');
   el.classList.add('in');
   setTimeout(() => el.classList.add('hit'), hit * 1000);
-  try { const b = await audio(`sfx/${item.ev}.mp3`); if (!done) srcs.push(playBuf(b, 0, 0.9)); } catch {}
+  try { const b = await audio(`sfx/${HIT[item.ev].own ? name : item.ev}.mp3`); if (!done) srcs.push(playBuf(b, 0, 0.9)); } catch {}
   if (item.line) audio(`voice/${item.line}.mp3`).then(b => { if (!done) srcs.push(playBuf(b, Math.max(0, hit - 0.15), 1)); }).catch(() => {});
   if (item.after) voice(item.after, 3.4);
   timer = setTimeout(end, url ? 4500 : 2600);
@@ -189,6 +193,7 @@ async function next() {
 const css = document.createElement('style');
 css.textContent = `
 .pfx{position:fixed;inset:0;z-index:50;background:#000;display:grid;place-items:center;opacity:0;transition:opacity .18s;cursor:pointer;touch-action:manipulation}
+.pfx.low{place-items:end center;padding-bottom:13vh}
 .pfx.in{opacity:1}.pfx.out{opacity:0;transition:opacity .25s}
 .pfx video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pfx.novideo{background:radial-gradient(circle,#3a0d0d,#000 70%)}

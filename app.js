@@ -1,7 +1,7 @@
 import * as C from './core.js?v=1';
-import { KILL, EXEC, SAVE, ARMOR } from './causes.js?v=5';
-import * as fx from './fx.js?v=5';
-import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, chipHtml, toggleFx, startShell } from './shell.js?v=5';
+import { KILL, EXEC, SAVE, ARMOR, SAVE_HOW, KILL_EVENT } from './causes.js?v=6';
+import * as fx from './fx.js?v=6';
+import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, chipHtml, toggleFx, startShell } from './shell.js?v=6';
 
 const COL = 'mafia', MIN = 4, MAX = 15;
 const ROLE = {
@@ -15,7 +15,7 @@ const WIN = {
   citizen: { title: '시민 승리', ev: 'mafia-cwin' },
   clown: { title: '광대 승리', ev: 'mafia-clown' }
 };
-const EVENTS = ['mafia-start', 'mafia-night', 'mafia-killed', 'mafia-calm', 'mafia-exec', 'mafia-mwin', 'mafia-cwin', 'mafia-clown'];
+const EVENTS = ['mafia-start', 'mafia-night', 'mafia-calm', 'mafia-mwin', 'mafia-cwin', 'mafia-clown', 'suspense', 'dead', 'rv', 'armor'];
 const V3_KEY = 'mafia-3d';
 
 const st = {
@@ -243,14 +243,41 @@ function scenes(r) {
   const n = r.news || [], seed = `${st.code}:${r.g}:${now.d}`;
   const find = (k, d) => n.find(x => x.k === k && x.d === d);
   const play = (ev, title, sub, line = ev, after) => fx.play({ ev, seed, title, sub, line, after });
+  const clip = (ev, title, sub, line, v) => fx.play({ ev, seed, title, sub, line, v, low: true });
+  const two = i => String(i).padStart(2, '0');
+  // 밤 습격: 누가 당했는지 숨긴 채 사인 영상 → 뜸 → 결과
+  const attack = c => {
+    const i = Number.isInteger(c) && KILL_EVENT[c] ? c : 13;
+    clip(`k${two(i)}`, '누군가가', KILL_EVENT[i], 'mafia-attack');
+    clip('suspense', '', '', null);
+  };
   const killed = d => {
     const k = find('kill', d);
-    if (k) play('mafia-killed', nameOf(k.u), KILL[k.c] || '사망');
-    return k;
+    if (k) {
+      attack(k.c);
+      clip('dead', nameOf(k.u), k.role ? `희생자 (${ROLE[k.role]})` : '희생자', 'mafia-dead');
+      return k;
+    }
+    const s = find('save', d);
+    if (s) {
+      attack(s.kc);
+      clip('rv', '의사가 해결', SAVE_HOW[s.c] || SAVE_HOW[0], 'mafia-revive', SAVE_HOW[s.c] ? s.c : 0);
+      return s;
+    }
+    const a = find('armor', d);
+    if (a) {
+      attack(a.kc);
+      clip('armor', '방탄복이 막음', '', 'mafia-armor');
+      return a;
+    }
+    return null;
   };
   const executed = d => {
     const x = find('exec', d);
-    if (x) play('mafia-exec', nameOf(x.u), EXEC[x.c] || '처형');
+    if (x) {
+      const i = Number.isInteger(x.c) && EXEC[x.c] ? x.c : 1;
+      clip(`x${two(i)}`, nameOf(x.u), EXEC[i] + (x.role ? ` (${ROLE[x.role]})` : ''), 'mafia-exec');
+    }
     return x;
   };
   if (was.phase === 'lobby' && r.phase === 'night') return play('mafia-start', '밤 1', '', 'mafia-start', 'mafia-night');
@@ -522,6 +549,9 @@ function fillNight(r) {
 }
 
 /* 낮 */
+
+// 마피아가 고른 사인. 안 골랐으면 아무거나
+const killCause = tm => (Number.isInteger(tm.c) && KILL[tm.c] ? tm.c : rand(KILL.length));
 
 function newsText(n) {
   const who = `<b>${esc(nameOf(n.u))}</b>`;
@@ -824,14 +854,14 @@ async function resolveNight() {
   const doc = find('doctor');
   const saved = doc ? actOf(doc) : null;
   if (target && saved === target) {
-    news.push({ d: r.d, k: 'save', c: rand(SAVE.length) });
+    news.push({ d: r.d, k: 'save', c: rand(SAVE.length), kc: killCause(tm) });
   } else if (target && roles[target] === 'soldier' && !used.armor) {
     used.armor = true;
     b.update(R().ref('roles', target), { used: true });
-    news.push({ d: r.d, k: 'armor', c: rand(ARMOR.length) });
+    news.push({ d: r.d, k: 'armor', c: rand(ARMOR.length), kc: killCause(tm) });
   } else if (target) {
     alive[target] = false;
-    const c = Number.isInteger(tm.c) && KILL[tm.c] ? tm.c : rand(KILL.length);
+    const c = killCause(tm);
     news.push({ d: r.d, k: 'kill', u: target, c, ...(r.set.reveal ? { role: roles[target] } : {}) });
   } else {
     news.push({ d: r.d, k: 'none' });
