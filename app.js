@@ -1,7 +1,7 @@
-import * as C from './core.js?v=1';
-import { KILL, EXEC, SAVE, ARMOR, SAVE_HOW, KILL_EVENT } from './causes.js?v=6';
-import * as fx from './fx.js?v=6';
-import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, chipHtml, toggleFx, startShell } from './shell.js?v=6';
+import * as C from './core.js?v=2';
+import { KILL, EXEC, SAVE, ARMOR, SAVE_HOW, KILL_EVENT } from './causes.js?v=7';
+import * as fx from './fx.js?v=7';
+import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, chipHtml, toggleFx, startShell } from './shell.js?v=7';
 
 const COL = 'mafia', MIN = 4, MAX = 15;
 const ROLE = {
@@ -40,7 +40,7 @@ const shell = startShell({
   },
   signedIn: u => { st.me = u; },
   enter,
-  onHome: () => { st.key = 'home'; theme('night'); fx.bgm(null); if (V) V.unmount(); }
+  onHome: () => { st.key = 'home'; theme('night'); fx.bgm(null); fx.fx.clear(); if (V) V.unmount(); }
 });
 shell.boot();
 
@@ -169,11 +169,17 @@ function render() {
     // 단계가 바뀌면 맨 위부터 보이게
     const ph = `${r.phase}:${r.g}:${r.d || 0}`;
     if (st.ph !== ph) { st.ph = ph; scrollTo(0, 0); }
+    const drafts = [...app.querySelectorAll('.chat input')].map(i => [i.dataset.kind, i.value, i === document.activeElement]);
     app.innerHTML = barHtml('마피아', st.code, chipHtml('3d', '3D', v3())) + scr[0](r);
     bindHold(14);
     app.querySelectorAll('.chat input').forEach(inp => inp.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.isComposing) sendChat(inp.dataset.kind);
     }));
+    // 쓰던 글은 화면이 바뀌어도 남긴다
+    drafts.forEach(([k, v, on]) => {
+      const inp = app.querySelector(`.chat input[data-kind="${k}"]`);
+      if (inp) { inp.value = v; if (on) inp.focus({ preventScroll: true }); }
+    });
     Object.keys(st.msgs).forEach(fillChat);
     mountVillage();
   }
@@ -215,10 +221,10 @@ function feedVillage() {
   const n = r.news || [];
   if (r.phase === 'day') {
     const k = n.find(x => x.d === r.d && x.k === 'kill');
-    if (k) event = { key: `k${r.g}:${r.d}`, type: 'kill', u: k.u };
+    if (k) event = { key: `${st.code}k${r.g}:${r.d}`, type: 'kill', u: k.u };
   } else if (r.phase === 'night' || r.phase === 'end') {
     const x = n.filter(y => y.k === 'exec').pop();
-    if (x && (r.phase === 'end' || x.d === r.d - 1)) event = { key: `x${r.g}:${x.d}`, type: 'exec', u: x.u };
+    if (x && (r.phase === 'end' || x.d === r.d - 1)) event = { key: `${st.code}x${r.g}:${x.d}`, type: 'exec', u: x.u };
   }
   V.update({
     phase: r.phase,
@@ -232,6 +238,17 @@ function feedVillage() {
 
 fx.fx.onIdle(() => feedVillage());
 
+const two = i => String(i).padStart(2, '0');
+
+// 곧 나올 수 있는 사인 영상을 미리 받아 둔다. 후보는 모두가 똑같이 계산하므로 누가 뭘 골랐는지는 드러나지 않는다.
+function warm(r) {
+  const key = `${st.code}:${r.g}:${r.d}:${r.phase}`;
+  if (st.warm === key || !fx.fx.scenes()) return;
+  st.warm = key;
+  if (r.phase === 'night') fx.fx.preload(causeOpts(r).map(i => `k${two(i)}`));
+  if (r.phase === 'day') fx.fx.preload([`x${two(execCause(r))}`]);
+}
+
 function scenes(r) {
   fx.bgm({ lobby: 'mafia-day', night: 'mafia-night', day: 'mafia-day', vote: 'mafia-day' }[r.phase] || null);
   const now = { code: st.code, g: r.g, phase: r.phase, d: r.d || 0 };
@@ -239,12 +256,12 @@ function scenes(r) {
   const L = st.last;
   const was = L && L.code === st.code && (L.g === r.g || L.phase === 'lobby') ? L : null;
   st.last = now;
+  warm(r);
   if (!was || (was.phase === r.phase && was.d === now.d)) return;
   const n = r.news || [], seed = `${st.code}:${r.g}:${now.d}`;
   const find = (k, d) => n.find(x => x.k === k && x.d === d);
   const play = (ev, title, sub, line = ev, after) => fx.play({ ev, seed, title, sub, line, after });
   const clip = (ev, title, sub, line, v) => fx.play({ ev, seed, title, sub, line, v, low: true });
-  const two = i => String(i).padStart(2, '0');
   // 밤 습격: 누가 당했는지 숨긴 채 사인 영상 → 뜸 → 결과
   const attack = c => {
     const i = Number.isInteger(c) && KILL_EVENT[c] ? c : 13;
@@ -516,6 +533,7 @@ function causeOpts(r) {
   while (s.size < 3) s.add(Math.floor(rnd() * KILL.length));
   return [...s];
 }
+const execCause = r => Math.floor(seeded(`${st.code}:${r.g}:${r.d}:x`)() * EXEC.length);
 function chosenCause(r) {
   const opts = causeOpts(r);
   const team = cur(st.team, r) ? st.team : null;
@@ -762,9 +780,12 @@ function nextPhase(r) {
 function direct() {
   if (!amHost()) return;
   const r = room();
-  if (!r || !PHASE_STEP[r.phase]) return;
+  if (!r || !R().ready || !PHASE_STEP[r.phase]) return;
   const gone = r.order.filter(u => isAlive(r, u) && isOut(u));
-  if (gone.length) return once(`left${r.g}:${r.phase}:${r.d}:${gone.join(',')}`, () => markLeft(gone));
+  if (gone.length) {
+    const key = `left${r.g}:${r.phase}:${r.d}:${gone.join(',')}`;
+    return once(key, async () => { if (!await markLeft(gone)) st.done.delete(key); });
+  }
   const late = R().now() >= r.until;
   const all = r.phase === 'night' ? aliveList(r).every(u => cur(st.hostActs[u], r))
     : r.phase === 'vote' ? voters(r).every(u => votedNow(r, u)) : false;
@@ -822,21 +843,27 @@ function advance(h, alive, news, next) {
 }
 
 async function markLeft(gone) {
-  const r = room(), h = await hidden();
+  const h = await hidden();
+  const r = room();
+  gone = gone.filter(u => r && isAlive(r, u) && isOut(u));
+  if (!gone.length) return false;
   const alive = { ...r.alive };
   const news = r.news.slice();
   gone.forEach(u => { alive[u] = false; news.push({ d: r.d, k: 'left', u }); });
   await C.updateDoc(R().ref(), advance(h, alive, news, {}));
+  return true;
 }
 
 const rand = n => C.randInt(n);
 
 async function resolveNight() {
-  const r = room();
-  if (r.phase !== 'night') return;
   const h = await hidden();
+  // 표적은 서버에서 한 번 더 확인한다. 못 읽으면 받아 둔 것을 쓴다
+  const fresh = await C.getDoc(R().ref('team', 'm')).then(s => (s.exists() ? s.data() : null), () => st.hostTeam);
+  const r = room();
+  if (!r || r.phase !== 'night') return;
   // 마피아는 표적을 먼저 저장하고 '골랐음'을 나중에 남기므로, 모두 골랐다는 걸 본 시점엔 표적도 이미 와 있다
-  const acts = st.hostActs, team = st.hostTeam;
+  const acts = st.hostActs, team = fresh;
   const roles = h.roles;
   const used = { armor: false, report: false, ...(h.used || {}) };
   let joined = !!h.joined;
@@ -925,9 +952,9 @@ async function startVote() {
 }
 
 async function resolveVote() {
-  const r = room();
-  if (r.phase !== 'vote') return;
   const h = await hidden();
+  const r = room();
+  if (!r || r.phase !== 'vote') return;
   const alive = { ...r.alive };
   const tally = {};
   let skips = 0;
@@ -947,7 +974,7 @@ async function resolveVote() {
       news.push({ d: r.d, k: 'immune', u });
     } else {
       alive[u] = false;
-      news.push({ d: r.d, k: 'exec', u, c: rand(EXEC.length), ...(r.set.reveal ? { role: h.roles[u] } : {}) });
+      news.push({ d: r.d, k: 'exec', u, c: execCause(r), ...(r.set.reveal ? { role: h.roles[u] } : {}) });
       if (h.roles[u] === 'clown') {
         return C.updateDoc(R().ref(), { alive, news, phase: 'end', until: 0, muted: null, res: { win: 'clown', clown: u, roles: h.roles } });
       }

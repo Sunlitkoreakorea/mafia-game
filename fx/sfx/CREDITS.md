@@ -83,3 +83,11 @@
 | tada | Tada Fanfare A | plasterbrain | https://freesound.org/people/plasterbrain/sounds/397355/ |
 | drumroll | Christmas Drum Roll.wav | Teaganbear | https://freesound.org/people/Teaganbear/sounds/672596/ |
 | magic | Magic Spell 09, Remastered 02.wav | LilMati | https://freesound.org/people/LilMati/sounds/659594/ |
+| swell | Simple Riser | SoundEffectsForAll | https://freesound.org/people/SoundEffectsForAll/sounds/840719/ |
+| hum | sci-fi-sounds/Audio/forceField_000.ogg | Kenney | https://kenney.nl/assets/sci-fi-sounds |
+| boomlow | sci-fi-sounds/Audio/lowFrequency_explosion_000.ogg | Kenney | https://kenney.nl/assets/sci-fi-sounds |
+| crunch | sci-fi-sounds/Audio/explosionCrunch_000.ogg | Kenney | https://kenney.nl/assets/sci-fi-sounds |
+| laser | sci-fi-sounds/Audio/laserLarge_000.ogg | Kenney | https://kenney.nl/assets/sci-fi-sounds |
+| draw | rpg-audio/Audio/drawKnife1.ogg | Kenney | https://kenney.nl/assets/rpg-audio |
+| slice | rpg-audio/Audio/knifeSlice.ogg | Kenney | https://kenney.nl/assets/rpg-audio |
+| slice2 | rpg-audio/Audio/knifeSlice2.ogg | Kenney | https://kenney.nl/assets/rpg-audio |
