@@ -10,6 +10,24 @@ const ROLE = {
   gunner: '총잡이', detective: '탐정', ghoul: '물귀신', priest: '성직자', con: '사기꾼'
 };
 const EXTRA = ['soldier', 'reporter', 'politician', 'medium', 'lover', 'thug', 'spy', 'clown', 'gunner', 'detective', 'ghoul', 'priest', 'con'];
+// 방 설정에서 직업에 마우스를 올리거나 누르면 뜨는 설명
+const INFO = {
+  police: '밤마다 한 명이 마피아인지 확인. 스파이와 사기꾼은 시민 편으로 나옴',
+  doctor: '밤마다 한 명을 골라 습격에서 살림',
+  soldier: '습격을 한 번 버팀',
+  reporter: '게임 중 한 번, 밤에 고른 사람의 직업을 아침에 모두에게 공개',
+  politician: '투표로 처형되지 않고, 표가 2표로 세어짐',
+  medium: '밤마다 죽은 사람 한 명의 직업을 확인',
+  lover: '무작위 두 명이 서로를 알고 밤마다 둘이서만 채팅함. 직업과 승리 조건은 그대로',
+  thug: '밤마다 한 명을 골라 다음 날 투표를 막음',
+  spy: '마피아 편. 밤마다 한 명의 직업을 확인하고, 마피아를 찾으면 합류',
+  clown: '투표로 처형되면 혼자 승리',
+  gunner: '게임 중 한 번, 낮에 한 명을 쏨. 마피아 편이 아니면 자기도 죽음',
+  detective: '밤마다 한 명을 골라, 그 사람이 그날 밤 누구를 골랐는지 확인',
+  ghoul: '죽으면 그날 밤에 고른 사람을 데려감',
+  priest: '게임 중 한 번, 이미 죽은 사람 한 명을 밤에 되살림',
+  con: '마피아 편이고 마피아가 누군지 앎. 밤마다 고른 사람이 경찰에게 마피아로 보임'
+};
 // 연인은 직업이 아니라 덧붙는 관계라 어느 직업과도 겹친다
 const isNight = n => ['kill', 'save', 'none', 'armor', 'report', 'threat', 'revive'].includes(n.k) || (n.k === 'drag' && n.at === 'night');
 const roleHtml = x => `<b class="role ${x.role}">${ROLE[x.role]}</b>${x.l ? ', <b class="role lover">연인</b>' : ''}`;
@@ -428,6 +446,53 @@ function rulesProblem(r, n) {
 const STEP_LABEL = { mafia: '마피아', night: '밤', day: '낮 토론', vote: '투표' };
 const sec = v => (v >= 60 ? `${Math.floor(v / 60)}분${v % 60 ? ' ' + (v % 60) + '초' : ''}` : `${v}초`);
 
+const tipName = (k, cls = '') => `<span class="tipn ${cls}" tabindex="0">${ROLE[k]}</span>`;
+
+// 직업 설명 풍선. 화면을 다시 그려도 남도록 body에 하나만 둔다
+let tip = null;
+function hideTip() { if (tip) { clearInterval(tip.timer); tip.el.remove(); tip = null; } }
+function placeTip() {
+  const a = tip.row.querySelector('.tipn').getBoundingClientRect(), e = tip.el;
+  if (a.bottom < 0 || a.top > innerHeight) return hideTip();
+  const below = a.bottom + 6 + e.offsetHeight <= innerHeight - 8;
+  e.style.left = `${Math.max(12, Math.min(a.left, innerWidth - e.offsetWidth - 12))}px`;
+  e.style.top = `${below ? a.bottom + 6 : a.top - 6 - e.offsetHeight}px`;
+}
+function showTip(row, mouse = false) {
+  if (tip && tip.row === row) return;
+  hideTip();
+  const el = document.createElement('div'), k = row.dataset.tip;
+  el.className = 'tip'; el.setAttribute('role', 'status'); el.textContent = INFO[k];
+  document.body.appendChild(el);
+  tip = { row, el, mouse };
+  placeTip();
+  // 방장이 설정을 바꾸면 줄이 새로 그려진다
+  tip.timer = setInterval(() => {
+    if (tip.row.isConnected) return;
+    const again = document.querySelector(`[data-tip="${k}"]`);
+    if (again) { tip.row = again; placeTip(); } else hideTip();
+  }, 200);
+}
+const tipRow = e => (e.target.closest ? e.target.closest('[data-tip]') : null);
+const hover = e => { const row = tipRow(e); if (row) showTip(row, true); else hideTip(); };
+// 손가락이나 키보드로 연 설명은 가만히 있는 마우스가 바꾸지 못하게 한다
+document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse' && !(tip && !tip.mouse)) hover(e); });
+document.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && tip && !tip.mouse && (e.movementX || e.movementY)) hover(e); });
+document.addEventListener('pointerdown', e => { if (!tipRow(e)) hideTip(); });
+document.addEventListener('click', e => {
+  const row = tipRow(e);
+  if (!row || e.target.closest('button')) return;
+  if (tip && tip.row === row && e.pointerType !== 'mouse') hideTip(); else showTip(row);
+});
+document.addEventListener('focusin', e => { const row = tipRow(e); if (row && e.target.matches('.tipn:focus-visible')) showTip(row); });
+document.addEventListener('focusout', e => {
+  if (!e.target.matches('.tipn')) return;
+  // 화면을 다시 그려서 포커스가 풀린 것이면 그대로 둔다
+  setTimeout(() => { if (tip && e.target.isConnected && tip.row.contains(e.target)) hideTip(); });
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
+document.addEventListener('scroll', () => { if (tip) placeTip(); }, true);
+
 // 방 설정. 모두에게 똑같이 보이고 방장만 누를 수 있다
 function setHtml(s, can) {
   const off = can ? '' : 'disabled';
@@ -436,18 +501,18 @@ function setHtml(s, can) {
     const btn = (d, end) => `<button data-act="step" data-k="${k}" data-d="${d}" data-lo="${lo}" data-hi="${hi}" ${end ? 'disabled' : off} aria-label="${STEP_LABEL[k]} ${d < 0 ? '줄이기' : '늘리기'}">${d < 0 ? '−' : '+'}</button>`;
     return `<div class="row"><span>${STEP_LABEL[k]}</span><div class="stepper">${btn(-by, v <= lo)}<b>${fmt(v)}</b>${btn(by, v >= hi)}</div></div>`;
   };
-  const sw = (k, label) => `<div class="row"><span>${label}</span><button class="switch${s[k] ? ' on' : ''}" data-act="toggle" data-k="${k}" role="switch" aria-checked="${!!s[k]}" aria-label="${ROLE[k] || '죽으면 직업 공개'}" ${off}><i></i></button></div>`;
+  const sw = (k, label) => `<div class="row"${INFO[k] ? ` data-tip="${k}"` : ''}><span>${label}</span><button class="switch${s[k] ? ' on' : ''}" data-act="toggle" data-k="${k}" role="switch" aria-checked="${!!s[k]}" aria-label="${ROLE[k] || '죽으면 직업 공개'}" ${off}><i></i></button></div>`;
   return `<div class="rows${can ? '' : ' locked'}">
     ${step('mafia', 1, 4, 1, v => `${v}명`)}
-    ${sw('police', '경찰')}
-    ${sw('doctor', '의사')}
+    ${sw('police', tipName('police'))}
+    ${sw('doctor', tipName('doctor'))}
     ${step('night', 20, 120, 10, sec)}
     ${step('day', 30, 300, 30, sec)}
     ${step('vote', 15, 90, 15, sec)}
     ${sw('reveal', '죽으면 직업 공개')}
   </div>
   <h2 class="label">추가 직업</h2>
-  <div class="rows extra${can ? '' : ' locked'}">${EXTRA.map(k => sw(k, `<span class="role ${k}">${ROLE[k]}</span>${k === 'lover' ? ' <span class="dim">2명, 직업과 겹침</span>' : ''}`)).join('')}</div>`;
+  <div class="rows extra${can ? '' : ' locked'}">${EXTRA.map(k => sw(k, tipName(k, `role ${k}`) + `${k === 'lover' ? ' <span class="dim">2명, 직업과 겹침</span>' : ''}`)).join('')}</div>`;
 }
 
 function fillLobby(r) {
@@ -772,9 +837,13 @@ app.addEventListener('click', async e => {
 async function nightPick(u) {
   const r = room(), ro = myRole();
   if (r.phase !== 'night' || !ro || !isAlive(r, st.me)) return;
-  // 마피아는 표적을 먼저 저장하고, 그다음에 '골랐음'을 남긴다
-  if (ro.role === 'mafia') await C.setDoc(R().ref('team', 'm'), { g: r.g, d: r.d, t: u, by: st.me, c: chosenCause(r) });
-  await C.setDoc(R().ref('acts', st.me), { g: r.g, d: r.d, t: u });
+  if (ro.role !== 'mafia') return await C.setDoc(R().ref('acts', st.me), { g: r.g, d: r.d, t: u });
+  // 마피아는 같이 쓰는 표적과 자기 선택을 같은 시각으로 한 번에 저장한다
+  const pick = { g: r.g, d: r.d, t: u, c: chosenCause(r), at: C.serverTimestamp() };
+  const b = C.writeBatch(C.db);
+  b.set(R().ref('team', 'm'), { ...pick, by: st.me });
+  b.set(R().ref('acts', st.me), pick);
+  await b.commit();
 }
 
 // 총잡이: 낮에 생존자 이름을 누르면 쏜다. 결과는 방장 화면이 처리한다
@@ -792,7 +861,7 @@ async function causePick(i) {
   if (r.phase !== 'night' || !ro || ro.role !== 'mafia' || !isAlive(r, st.me) || !causeOpts(r).includes(i)) return;
   st.cause[`${r.g}:${r.d}`] = i;
   const team = cur(st.team, r) ? st.team : null;
-  if (team) await C.setDoc(R().ref('team', 'm'), { ...team, c: i });
+  if (team) await C.setDoc(R().ref('team', 'm'), { ...team, at: team.at || C.serverTimestamp(), c: i });
   else render();
 }
 
@@ -950,13 +1019,22 @@ async function resolveShot(u) {
   await b.commit();
 }
 
+// 방장이 받아 둔 표적이 드물게 지난 값에 머문다. 마피아 각자의 선택이 더 최근이면 그쪽을 쓴다
+const when = x => (x.at && x.at.toMillis ? x.at.toMillis() : (x.at === null ? Infinity : 0));
+function lastTarget(r, h, team, acts) {
+  let best = cur(team, r) ? team : null;
+  r.order.filter(u => h.roles[u] === 'mafia' && r.alive[u] && cur(acts[u], r)).forEach(u => {
+    if (!best || when(acts[u]) > when(best)) best = { ...acts[u], by: u };
+  });
+  return best;
+}
+
 async function resolveNight() {
   const h = await hidden();
   // 표적은 서버에서 한 번 더 확인한다. 못 읽으면 받아 둔 것을 쓴다
   const fresh = await C.getDoc(R().ref('team', 'm')).then(s => (s.exists() ? s.data() : null), () => st.hostTeam);
   const r = room();
   if (!r || r.phase !== 'night') return;
-  // 마피아는 표적을 먼저 저장하고 '골랐음'을 나중에 남기므로, 모두 골랐다는 걸 본 시점엔 표적도 이미 와 있다
   const acts = st.hostActs, team = fresh;
   const roles = h.roles;
   const used = { ...(h.used || {}) };
@@ -969,7 +1047,7 @@ async function resolveNight() {
   const news = r.news.slice();
 
   // 습격
-  const tm = cur(team, r) ? team : null;
+  const tm = lastTarget(r, h, team, acts);
   let target = tm ? tm.t : null;
   if (target && (!was[target] || roles[target] === 'mafia' || roles[tm.by] !== 'mafia' || !was[tm.by])) target = null;
   const doc = find('doctor');

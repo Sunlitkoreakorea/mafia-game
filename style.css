@@ -260,3 +260,8 @@ body.day .verdict.clown { color: #b8860b; }
 .sheet .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 54px; border-bottom: 1px solid var(--line); }
 .sheet input[type="range"] { width: 170px; height: 30px; padding: 0; border: 0; background: none; accent-color: var(--red); }
 .locked button { cursor: default; }
+.tipn { cursor: help; text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.tip {
+  position: fixed; z-index: 50; width: max-content; max-width: min(280px, calc(100vw - 24px)); pointer-events: none;
+  background: var(--ink); color: var(--onink); padding: 9px 13px; border-radius: 10px; font-size: 14px; line-height: 1.5; word-break: keep-all;
+}
