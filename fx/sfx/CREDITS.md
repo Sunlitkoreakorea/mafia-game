@@ -91,3 +91,5 @@
 | draw | rpg-audio/Audio/drawKnife1.ogg | Kenney | https://kenney.nl/assets/rpg-audio |
 | slice | rpg-audio/Audio/knifeSlice.ogg | Kenney | https://kenney.nl/assets/rpg-audio |
 | slice2 | rpg-audio/Audio/knifeSlice2.ogg | Kenney | https://kenney.nl/assets/rpg-audio |
+| beep | beeps for heart monitor.wav | vestibule-door | https://freesound.org/people/vestibule-door/sounds/668978/ |
+| flatline | Heart Beat Monitor Flat Line.flac | qubodup | https://freesound.org/people/qubodup/sounds/182700/ |

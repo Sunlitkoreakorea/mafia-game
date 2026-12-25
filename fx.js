@@ -3,6 +3,7 @@
 
 // own: 사인 영상. 효과음도 영상마다 따로 있다(sfx/<이름>-<번호>.mp3)
 const HIT = {"liar-start":{"hit":18,"styles":[2],"n":1},"liar-vote":{"hit":66,"styles":[0],"n":1},"liar-caught":{"hit":30,"styles":[0,1,2],"n":3},"liar-wrong":{"hit":36,"styles":[0,1,2],"n":3},"liar-kill":{"hit":30,"styles":[0,1,2],"n":3},"liar-escape":{"hit":40,"styles":[0,1,2],"n":3},"mafia-start":{"hit":30,"styles":[2],"n":1},"mafia-night":{"hit":22,"styles":[2],"n":1},"mafia-calm":{"hit":28,"styles":[2],"n":1},"mafia-killed":{"hit":24,"styles":[0,1,2],"n":3},"mafia-exec":{"hit":40,"styles":[0,1,2],"n":3},"mafia-mwin":{"hit":20,"styles":[0,1,2],"n":3},"mafia-cwin":{"hit":20,"styles":[0,1,2],"n":3},"mafia-clown":{"hit":16,"styles":[0,1,2],"n":3},"x01":{"hit":34,"styles":[0],"n":1,"own":1},"k13":{"hit":40,"styles":[0],"n":1,"own":1},"k40":{"hit":58,"styles":[0],"n":1,"own":1},"k41":{"hit":66,"styles":[0],"n":1,"own":1},"suspense":{"hit":0,"styles":[0],"n":1,"own":1},"dead":{"hit":14,"styles":[0],"n":1,"own":1},"armor":{"hit":24,"styles":[0],"n":1,"own":1},"x00":{"hit":26,"styles":[0],"n":1,"own":1},"x02":{"hit":44,"styles":[0],"n":1,"own":1},"x03":{"hit":34,"styles":[0],"n":1,"own":1},"x04":{"hit":52,"styles":[0],"n":1,"own":1},"x05":{"hit":24,"styles":[0],"n":1,"own":1},"x06":{"hit":50,"styles":[0],"n":1,"own":1},"x07":{"hit":50,"styles":[0],"n":1,"own":1},"x08":{"hit":38,"styles":[0],"n":1,"own":1},"x09":{"hit":30,"styles":[0],"n":1,"own":1},"x10":{"hit":32,"styles":[0],"n":1,"own":1},"rv":{"hit":64,"styles":[0,1,2],"n":3,"own":1},"x11":{"hit":30,"styles":[0],"n":1,"own":1},"x12":{"hit":30,"styles":[0],"n":1,"own":1},"x13":{"hit":24,"styles":[0],"n":1,"own":1},"x14":{"hit":30,"styles":[0],"n":1,"own":1},"x15":{"hit":46,"styles":[0],"n":1,"own":1},"x16":{"hit":30,"styles":[0],"n":1,"own":1},"x17":{"hit":30,"styles":[0],"n":1,"own":1},"x18":{"hit":44,"styles":[0],"n":1,"own":1},"x19":{"hit":30,"styles":[0],"n":1,"own":1},"k00":{"hit":44,"styles":[0],"n":1,"own":1},"k01":{"hit":42,"styles":[0],"n":1,"own":1},"k02":{"hit":34,"styles":[0],"n":1,"own":1},"k03":{"hit":42,"styles":[0],"n":1,"own":1},"k04":{"hit":44,"styles":[0],"n":1,"own":1},"k05":{"hit":40,"styles":[0],"n":1,"own":1},"k06":{"hit":30,"styles":[0],"n":1,"own":1},"k07":{"hit":26,"styles":[0],"n":1,"own":1},"k08":{"hit":40,"styles":[0],"n":1,"own":1},"k09":{"hit":46,"styles":[0],"n":1,"own":1},"k10":{"hit":50,"styles":[0],"n":1,"own":1},"k11":{"hit":40,"styles":[0],"n":1,"own":1},"k12":{"hit":52,"styles":[0],"n":1,"own":1},"k14":{"hit":56,"styles":[0],"n":1,"own":1},"k15":{"hit":48,"styles":[0],"n":1,"own":1},"k16":{"hit":44,"styles":[0],"n":1,"own":1},"k17":{"hit":50,"styles":[0],"n":1,"own":1},"k18":{"hit":44,"styles":[0],"n":1,"own":1},"k19":{"hit":44,"styles":[0],"n":1,"own":1},"k20":{"hit":52,"styles":[0],"n":1,"own":1},"k21":{"hit":50,"styles":[0],"n":1,"own":1},"k22":{"hit":54,"styles":[0],"n":1,"own":1},"k23":{"hit":58,"styles":[0],"n":1,"own":1},"k24":{"hit":34,"styles":[0],"n":1,"own":1},"k25":{"hit":30,"styles":[0],"n":1,"own":1},"k26":{"hit":52,"styles":[0],"n":1,"own":1},"k27":{"hit":54,"styles":[0],"n":1,"own":1},"k28":{"hit":48,"styles":[0],"n":1,"own":1},"k29":{"hit":56,"styles":[0],"n":1,"own":1},"k30":{"hit":52,"styles":[0],"n":1,"own":1},"k31":{"hit":50,"styles":[0],"n":1,"own":1},"k32":{"hit":54,"styles":[0],"n":1,"own":1},"k33":{"hit":58,"styles":[0],"n":1,"own":1},"k34":{"hit":36,"styles":[0],"n":1,"own":1},"k35":{"hit":46,"styles":[0],"n":1,"own":1},"k36":{"hit":32,"styles":[0],"n":1,"own":1},"k37":{"hit":22,"styles":[0],"n":1,"own":1},"k38":{"hit":38,"styles":[0],"n":1,"own":1},"k39":{"hit":34,"styles":[0],"n":1,"own":1}};
+const SETS = {'mafia-night': ['i-knew-a-guy', 'deadly-roulette', 'hard-boiled', 'walking-along', 'night-on-the-docks'], 'mafia-day': ['long-stroll', 'backbay-lounge', 'shades-of-spring', 'deuces']};
 const base = new URL('./fx/', import.meta.url).href;
 const get = k => localStorage.getItem(k) !== 'off';
 
@@ -32,7 +33,10 @@ export const fx = {
   pick
 };
 
-function applyMute() { if (master) master.gain.value = fx.sound() ? 1 : 0; }
+function applyMute() {
+  if (master) master.gain.value = fx.sound() ? 1 : 0;
+  if (music && !fx.sound()) music.el.pause();
+}
 
 // 오디오는 하나만 만든다. 휴대폰은 첫 탭 전엔 멈춰 있다가 첫 탭에 깨어난다.
 function ensureCtx() {
@@ -49,7 +53,9 @@ function ensureCtx() {
 function unlock() {
   if (!ensureCtx()) return;
   if (ctx.state === 'suspended') ctx.resume();
-  if (musicName && !music) bgm(musicName);
+  const m = musicEl();
+  if (musicName && !m.on) turnMusic();
+  else if (m.on && m.el.paused && fx.sound()) m.el.play().catch(() => {});
 }
 addEventListener('pointerdown', unlock, { capture: true });
 addEventListener('keydown', unlock, { capture: true });
@@ -109,25 +115,68 @@ export async function voice(line, delay = 0) {
   try { const b = await audio(`voice/${line}.mp3`); playBuf(b, delay, 1); } catch {}
 }
 
-export async function bgm(name) {
-  if (name === musicName && (music || !ctx)) return;
-  musicName = name;
-  if (!ctx) return;
-  const old = music; music = null;
-  if (old) {
-    old.g.gain.setTargetAtTime(0, ctx.currentTime, 0.4);
-    setTimeout(() => { try { old.s.stop(); } catch {} }, 2000);
+// 배경 음악: 곡을 섞어 차례로 튼다. 길어서 통째로 풀지 않고 <audio>로 흘려 듣는다.
+// 밤낮이 바뀌면 그 묶음에서 듣던 곡을 이어서 튼다.
+const decks = {};
+function deck(name) {
+  if (!decks[name]) {
+    const list = SETS[name].slice();
+    for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+    decks[name] = { list, i: 0, t: 0 };
   }
-  if (!name) return;
-  try {
-    const b = await audio(`bgm/${name}.mp3`);
-    if (musicName !== name || music) return;
-    const s = ctx.createBufferSource(); s.buffer = b; s.loop = true;
-    const g = ctx.createGain(); g.gain.value = 0;
-    s.connect(g); g.connect(musicGain); s.start();
-    g.gain.setTargetAtTime(1, ctx.currentTime, 0.8);
-    music = { s, g, name };
-  } catch {}
+  return decks[name];
+}
+
+function musicEl() {
+  if (music) return music;
+  const el = new Audio(); el.preload = 'auto';
+  const g = ctx.createGain(); g.gain.value = 0;
+  ctx.createMediaElementSource(el).connect(g); g.connect(musicGain);
+  music = { el, g, on: null, fails: 0 };
+  el.addEventListener('ended', nextSong);
+  el.addEventListener('error', () => { if (music.on && ++music.fails < 5) nextSong(); });
+  el.addEventListener('playing', () => { music.fails = 0; });
+  // 휴대폰은 탭하는 순간에 한 번 틀어 둬야 나중에도 틀 수 있다
+  if (!musicName) { el.src = songUrl(Object.keys(SETS)[0]); el.play().then(() => { if (!music.on) el.pause(); }).catch(() => {}); }
+  return music;
+}
+const songUrl = name => { const d = deck(name); return `${base}bgm/${d.list[d.i]}.mp3`; };
+
+function nextSong() {
+  if (!music.on) return;
+  const d = deck(music.on); d.i = (d.i + 1) % d.list.length; d.t = 0;
+  startSong();
+}
+
+function startSong() {
+  const { el, g, on } = music, d = deck(on), url = songUrl(on);
+  if (el.src !== url) el.src = url;
+  if (Math.abs(el.currentTime - d.t) > 0.5) el.currentTime = d.t;
+  if (fx.sound()) el.play().catch(() => {});
+  g.gain.cancelScheduledValues(ctx.currentTime);
+  g.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
+}
+
+let turn = 0;
+export function bgm(name) {
+  if (name && !SETS[name]) name = null;
+  if (name === musicName) return;
+  musicName = name;
+  if (ctx) turnMusic();
+}
+
+function turnMusic() {
+  const m = musicEl(), my = ++turn;
+  const go = () => {
+    if (my !== turn) return;
+    if (m.on) deck(m.on).t = m.el.currentTime;
+    m.on = musicName;
+    if (m.on) startSong(); else m.el.pause();
+  };
+  if (!m.on) return go();
+  m.g.gain.cancelScheduledValues(ctx.currentTime);
+  m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.2);
+  setTimeout(go, 800);
 }
 
 function duck(on) {

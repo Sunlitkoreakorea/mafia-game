@@ -238,3 +238,6 @@ body.day .verdict.clown { color: #b8860b; }
   .head h1 { font-size: 42px; }
   .verdict { font-size: 58px; }
 }
+
+.credit { align-self: center; font-size: 12px; color: var(--mute); text-decoration: none; }
+.credits { line-height: 1.7; } .credits a { color: inherit; } .credits h2 { font-size: 15px; margin: 22px 0 6px; } .credits li { list-style: none; font-size: 14px; }

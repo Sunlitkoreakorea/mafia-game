@@ -1,7 +1,7 @@
 import * as C from './core.js?v=2';
 import { KILL, EXEC, SAVE, ARMOR, SAVE_HOW, KILL_EVENT } from './causes.js?v=7';
-import * as fx from './fx.js?v=7';
-import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, chipHtml, toggleFx, startShell } from './shell.js?v=7';
+import * as fx from './fx.js?v=8';
+import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, chipHtml, toggleFx, startShell } from './shell.js?v=8';
 
 const COL = 'mafia', MIN = 4, MAX = 15;
 const ROLE = {
