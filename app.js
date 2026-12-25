@@ -1,15 +1,19 @@
 import * as C from './core.js?v=2';
 import { KILL, EXEC, SAVE, ARMOR, SAVE_HOW, KILL_EVENT } from './causes.js?v=7';
-import * as fx from './fx.js?v=8';
-import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, chipHtml, toggleFx, startShell } from './shell.js?v=8';
+import * as fx from './fx.js?v=9';
+import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, openSettings, startShell } from './shell.js?v=9';
 
 const COL = 'mafia', MIN = 4, MAX = 15;
 const ROLE = {
   mafia: '마피아', spy: '스파이', police: '경찰', doctor: '의사', soldier: '군인', reporter: '기자',
-  politician: '정치인', medium: '영매', lover: '연인', thug: '건달', clown: '광대', citizen: '시민'
+  politician: '정치인', medium: '영매', lover: '연인', thug: '건달', clown: '광대', citizen: '시민',
+  gunner: '총잡이', detective: '탐정', ghoul: '물귀신', priest: '성직자', con: '사기꾼'
 };
-const EXTRA = ['soldier', 'reporter', 'politician', 'medium', 'lover', 'thug', 'spy', 'clown'];
-const NIGHT_NEWS = ['kill', 'save', 'none', 'armor', 'report', 'threat'];
+const EXTRA = ['soldier', 'reporter', 'politician', 'medium', 'lover', 'thug', 'spy', 'clown', 'gunner', 'detective', 'ghoul', 'priest', 'con'];
+// 연인은 직업이 아니라 덧붙는 관계라 어느 직업과도 겹친다
+const isNight = n => ['kill', 'save', 'none', 'armor', 'report', 'threat', 'revive'].includes(n.k) || (n.k === 'drag' && n.at === 'night');
+const roleHtml = x => `<b class="role ${x.role}">${ROLE[x.role]}</b>${x.l ? ', <b class="role lover">연인</b>' : ''}`;
+const roleText = x => ROLE[x.role] + (x.l ? ', 연인' : '');
 const WIN = {
   mafia: { title: '마피아 승리', ev: 'mafia-mwin' },
   citizen: { title: '시민 승리', ev: 'mafia-cwin' },
@@ -126,7 +130,7 @@ function onChange() {
     sub('team', ro && ro.role === 'mafia' ? g : null, () => C.onSnapshot(ref('team', 'm'),
       s => { st.team = s.exists() ? s.data() : null; render(); }, e => console.error('team', e.code)));
     sub('mchat', mafiaSide(ro) ? g : null, chatSub('mchat', 60));
-    sub('lchat', ro && ro.role === 'lover' ? g : null, chatSub('lchat', 60));
+    sub('lchat', ro && ro.love ? g : null, chatSub('lchat', 60));
     sub('gchat', ghost(r) ? g : null, chatSub('gchat', 60));
     const host = amHost() && r.phase !== 'lobby';
     sub('hacts', host ? g : null, () => C.onSnapshot(C.collection(C.db, COL, st.code, 'acts'), s => {
@@ -162,7 +166,7 @@ function render() {
   if (!scr) return;
   const ro = myRole();
   const alive = isAlive(r, st.me);
-  const key = [r.phase, r.g, r.d, ro ? ro.role : '-', ro && ro.joined ? 'J' : '', ro && ro.used ? 'U' : '',
+  const key = [r.phase, r.g, r.d, ro ? ro.role : '-', ro && ro.joined ? 'J' : '', ro && ro.used ? 'U' : '', ro && ro.love ? 'L' : '',
     alive ? 'A' : 'D', r.muted === st.me ? 'M' : '', v3() ? '3' : ''].join(':');
   if (key !== st.key) {
     st.key = key;
@@ -170,7 +174,7 @@ function render() {
     const ph = `${r.phase}:${r.g}:${r.d || 0}`;
     if (st.ph !== ph) { st.ph = ph; scrollTo(0, 0); }
     const drafts = [...app.querySelectorAll('.chat input')].map(i => [i.dataset.kind, i.value, i === document.activeElement]);
-    app.innerHTML = barHtml('마피아', st.code, chipHtml('3d', '3D', v3())) + scr[0](r);
+    app.innerHTML = barHtml('마피아', st.code) + scr[0](r);
     bindHold(14);
     app.querySelectorAll('.chat input').forEach(inp => inp.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.isComposing) sendChat(inp.dataset.kind);
@@ -197,6 +201,13 @@ let V = null, vLoad = null;
 const v3 = () => localStorage.getItem(V3_KEY) !== 'off';
 const stage = () => (v3() ? '<div class="stage" data-stage></div>' : '');
 
+function flip3d() {
+  localStorage.setItem(V3_KEY, v3() ? 'off' : 'on');
+  st.key = '';
+  render();
+  return v3();
+}
+
 async function mountVillage() {
   if (!app.querySelector('[data-stage]')) { if (V) V.unmount(); return; }
   if (!vLoad) {
@@ -220,8 +231,8 @@ function feedVillage() {
   let event = null;
   const n = r.news || [];
   if (r.phase === 'day') {
-    const k = n.find(x => x.d === r.d && x.k === 'kill');
-    if (k) event = { key: `${st.code}k${r.g}:${r.d}`, type: 'kill', u: k.u };
+    const k = n.filter(x => x.d === r.d && (x.k === 'kill' || x.k === 'shot')).pop();
+    if (k) event = { key: `${st.code}${k.k[0]}${r.g}:${r.d}`, type: 'kill', u: k.u };
   } else if (r.phase === 'night' || r.phase === 'end') {
     const x = n.filter(y => y.k === 'exec').pop();
     if (x && (r.phase === 'end' || x.d === r.d - 1)) event = { key: `${st.code}x${r.g}:${x.d}`, type: 'exec', u: x.u };
@@ -245,19 +256,19 @@ function warm(r) {
   const key = `${st.code}:${r.g}:${r.d}:${r.phase}`;
   if (st.warm === key || !fx.fx.scenes()) return;
   st.warm = key;
-  if (r.phase === 'night') fx.fx.preload(causeOpts(r).map(i => `k${two(i)}`));
+  if (r.phase === 'night') fx.fx.preload([...causeOpts(r).map(i => `k${two(i)}`),
+    ...[['gunner', 'shot'], ['ghoul', 'drag'], ['priest', 'up']].filter(([k]) => r.set[k]).map(x => x[1])]);
   if (r.phase === 'day') fx.fx.preload([`x${two(execCause(r))}`]);
 }
 
 function scenes(r) {
   fx.bgm({ lobby: 'mafia-day', night: 'mafia-night', day: 'mafia-day', vote: 'mafia-day' }[r.phase] || null);
-  const now = { code: st.code, g: r.g, phase: r.phase, d: r.d || 0 };
+  const now = { code: st.code, g: r.g, phase: r.phase, d: r.d || 0, shot: (r.news || []).some(x => x.k === 'shot') };
   // 게임을 시작하면 판 번호가 오르므로, 대기실에서 넘어온 경우는 판 번호가 달라도 같은 흐름으로 본다
   const L = st.last;
   const was = L && L.code === st.code && (L.g === r.g || L.phase === 'lobby') ? L : null;
   st.last = now;
   warm(r);
-  if (!was || (was.phase === r.phase && was.d === now.d)) return;
   const n = r.news || [], seed = `${st.code}:${r.g}:${now.d}`;
   const find = (k, d) => n.find(x => x.k === k && x.d === d);
   const play = (ev, title, sub, line = ev, after) => fx.play({ ev, seed, title, sub, line, after });
@@ -272,7 +283,7 @@ function scenes(r) {
     const k = find('kill', d);
     if (k) {
       attack(k.c);
-      clip('dead', nameOf(k.u), k.role ? `희생자 (${ROLE[k.role]})` : '희생자', 'mafia-dead');
+      clip('dead', nameOf(k.u), k.role ? `희생자 (${roleText(k)})` : '희생자', 'mafia-dead');
       return k;
     }
     const s = find('save', d);
@@ -293,24 +304,42 @@ function scenes(r) {
     const x = find('exec', d);
     if (x) {
       const i = Number.isInteger(x.c) && EXEC[x.c] ? x.c : 1;
-      clip(`x${two(i)}`, nameOf(x.u), EXEC[i] + (x.role ? ` (${ROLE[x.role]})` : ''), 'mafia-exec');
+      clip(`x${two(i)}`, nameOf(x.u), EXEC[i] + (x.role ? ` (${roleText(x)})` : ''), 'mafia-exec');
     }
     return x;
   };
+  const dragged = (d, at) => {
+    const x = n.find(y => y.k === 'drag' && y.d === d && y.at === at);
+    if (x) clip('drag', nameOf(x.u), `물귀신 ${nameOf(x.by)}의 길동무${x.role ? ` (${roleText(x)})` : ''}`, 'mafia-drag');
+  };
+  const revived = d => {
+    const x = find('revive', d);
+    if (x) clip('up', nameOf(x.u), '되살아남', 'mafia-up');
+  };
+  // 낮에 쏜 총은 단계가 그대로여도 바로 보여 준다
+  if (was && was.g === r.g && !was.shot && now.shot) {
+    const x = n.find(y => y.k === 'shot');
+    clip('shot', nameOf(x.u), `${nameOf(x.by)}의 총에 맞음${x.role ? ` (${roleText(x)})` : ''}`, 'mafia-shot');
+    dragged(x.d, 'day');
+    if (find('guilt', x.d)) clip('dead', nameOf(x.by), '엉뚱한 사람을 쏜 죄', 'mafia-dead');
+  }
+  if (!was || (was.phase === r.phase && was.d === now.d)) return;
   if (was.phase === 'lobby' && r.phase === 'night') return play('mafia-start', '밤 1', '', 'mafia-start', 'mafia-night');
   if (was.phase === 'night' && r.phase === 'day') {
     if (!killed(now.d)) play('mafia-calm', `낮 ${now.d}`, '아무도 죽지 않았습니다');
+    dragged(now.d, 'night');
+    revived(now.d);
     return;
   }
   if (was.phase === 'day' && r.phase === 'vote') return fx.voice('mafia-vote');
   if (was.phase === 'vote' && r.phase === 'night') {
-    if (executed(now.d - 1)) return fx.voice('mafia-night', 4.6);
+    if (executed(now.d - 1)) { dragged(now.d - 1, 'vote'); return fx.voice('mafia-night', 4.6); }
     const im = find('immune', now.d - 1);
     return play('mafia-night', `밤 ${now.d}`, im ? `${nameOf(im.u)}, 정치인이라 처형을 피함` : '처형 없음', 'mafia-novote', 'mafia-night');
   }
   if (r.phase === 'end' && r.res) {
-    if (was.phase === 'vote') executed(now.d);
-    if (was.phase === 'night') killed(now.d);
+    if (was.phase === 'vote') { executed(now.d); dragged(now.d, 'vote'); }
+    if (was.phase === 'night') { killed(now.d); dragged(now.d, 'night'); revived(now.d); }
     const w = WIN[r.res.win] || WIN.citizen;
     play(w.ev, w.title);
   }
@@ -389,15 +418,37 @@ function lobbyHtml() {
 function rulesProblem(r, n) {
   const s = r.set;
   const need = s.mafia + (s.police ? 1 : 0) + (s.doctor ? 1 : 0)
-    + EXTRA.reduce((a, k) => a + (s[k] ? (k === 'lover' ? 2 : 1) : 0), 0);
+    + EXTRA.reduce((a, k) => a + (s[k] && k !== 'lover' ? 1 : 0), 0);
   if (n < MIN) return `${MIN}명부터 시작`;
-  if ((s.mafia + (s.spy ? 1 : 0)) * 2 >= n) return '마피아가 너무 많습니다';
+  if ((s.mafia + (s.spy ? 1 : 0) + (s.con ? 1 : 0)) * 2 >= n) return '마피아가 너무 많습니다';
   if (need > n) return '사람이 모자랍니다';
   return '';
 }
 
 const STEP_LABEL = { mafia: '마피아', night: '밤', day: '낮 토론', vote: '투표' };
 const sec = v => (v >= 60 ? `${Math.floor(v / 60)}분${v % 60 ? ' ' + (v % 60) + '초' : ''}` : `${v}초`);
+
+// 방 설정. 모두에게 똑같이 보이고 방장만 누를 수 있다
+function setHtml(s, can) {
+  const off = can ? '' : 'disabled';
+  const step = (k, lo, hi, by, fmt) => {
+    const v = s[k];
+    const btn = (d, end) => `<button data-act="step" data-k="${k}" data-d="${d}" data-lo="${lo}" data-hi="${hi}" ${end ? 'disabled' : off} aria-label="${STEP_LABEL[k]} ${d < 0 ? '줄이기' : '늘리기'}">${d < 0 ? '−' : '+'}</button>`;
+    return `<div class="row"><span>${STEP_LABEL[k]}</span><div class="stepper">${btn(-by, v <= lo)}<b>${fmt(v)}</b>${btn(by, v >= hi)}</div></div>`;
+  };
+  const sw = (k, label) => `<div class="row"><span>${label}</span><button class="switch${s[k] ? ' on' : ''}" data-act="toggle" data-k="${k}" role="switch" aria-checked="${!!s[k]}" aria-label="${ROLE[k] || '죽으면 직업 공개'}" ${off}><i></i></button></div>`;
+  return `<div class="rows${can ? '' : ' locked'}">
+    ${step('mafia', 1, 4, 1, v => `${v}명`)}
+    ${sw('police', '경찰')}
+    ${sw('doctor', '의사')}
+    ${step('night', 20, 120, 10, sec)}
+    ${step('day', 30, 300, 30, sec)}
+    ${step('vote', 15, 90, 15, sec)}
+    ${sw('reveal', '죽으면 직업 공개')}
+  </div>
+  <h2 class="label">추가 직업</h2>
+  <div class="rows extra${can ? '' : ' locked'}">${EXTRA.map(k => sw(k, `<span class="role ${k}">${ROLE[k]}</span>${k === 'lover' ? ' <span class="dim">2명, 직업과 겹침</span>' : ''}`)).join('')}</div>`;
+}
 
 function fillLobby(r) {
   const act = R().active();
@@ -408,29 +459,8 @@ function fillLobby(r) {
       ${u === st.me ? '<span class="tag dim">나</span>' : ''}
       ${amHost() && u !== st.me ? `<button class="kick" data-act="kick" data-u="${u}" aria-label="내보내기">×</button>` : ''}
     </li>`).join(''));
-  const s = r.set, host = amHost();
-  const step = (k, lo, hi, by, fmt) => {
-    const v = s[k];
-    const btn = (d, off) => `<button data-act="step" data-k="${k}" data-d="${d}" data-lo="${lo}" data-hi="${hi}" ${off ? 'disabled' : ''}>${d < 0 ? '−' : '+'}</button>`;
-    return `<div class="row"><span>${STEP_LABEL[k]}</span>
-      ${host ? `<div class="stepper">${btn(-by, v <= lo)}<b>${fmt(v)}</b>${btn(by, v >= hi)}</div>` : `<b class="ro">${fmt(v)}</b>`}</div>`;
-  };
-  const sw = (k, label, on = '있음', off = '없음') => `<div class="row"><span>${label}</span>
-    ${host ? `<button class="switch${s[k] ? ' on' : ''}" data-act="toggle" data-k="${k}" role="switch" aria-checked="${!!s[k]}"><i></i></button>`
-      : `<b class="ro">${s[k] ? on : off}</b>`}</div>`;
-  const extras = EXTRA.filter(k => s[k]).map(k => ROLE[k] + (k === 'lover' ? ' 2명' : ''));
-  setFill('settings', `<div class="rows">
-    ${step('mafia', 1, 4, 1, v => `${v}명`)}
-    ${sw('police', '경찰')}
-    ${sw('doctor', '의사')}
-    ${step('night', 20, 120, 10, sec)}
-    ${step('day', 30, 300, 30, sec)}
-    ${step('vote', 15, 90, 15, sec)}
-    ${sw('reveal', '죽으면 직업 공개', '공개', '비공개')}
-  </div>
-  ${host
-    ? `<h2 class="label">추가 직업</h2><div class="rows extra">${EXTRA.map(k => sw(k, `<span class="role ${k}">${ROLE[k]}</span>${k === 'lover' ? ' <span class="dim">2명</span>' : ''}`)).join('')}</div>`
-    : `<div class="rows"><div class="row"><span>추가 직업</span><b class="ro">${extras.length ? extras.join(', ') : '없음'}</b></div></div>`}`);
+  const host = amHost();
+  setFill('settings', setHtml(r.set, host));
   const prob = rulesProblem(r, act.length);
   setFill('start', host
     ? `<button class="btn" data-act="start" ${prob ? 'disabled' : ''}>${prob || '시작'}</button>`
@@ -459,11 +489,15 @@ function roleNote(ro) {
     case 'soldier': return ro.used ? '방탄복을 이미 썼음' : '습격을 한 번 버팀';
     case 'reporter': return ro.used ? '특종을 이미 냈음' : '한 번, 고른 사람의 직업을 아침에 공개';
     case 'politician': return '투표로 처형되지 않음, 내 표는 2표';
-    case 'medium': return list(ro.checks, c => `${esc(nameOf(c.t))} ${ROLE[c.role]}`) || '밤마다 죽은 사람 한 명의 직업 확인';
-    case 'lover': return `연인 ${names(ro.mates)}`;
+    case 'medium': return list(ro.checks, c => `${esc(nameOf(c.t))} ${roleHtml(c)}`) || '밤마다 죽은 사람 한 명의 직업 확인';
+    case 'gunner': return ro.used ? '총알이 없음' : '낮에 한 번, 생존자 이름을 눌러 쏨<br>마피아 편이 아니면 나도 죽음';
+    case 'detective': return list(ro.checks, c => `${esc(nameOf(c.t))} → ${c.v ? esc(nameOf(c.v)) : '안 고름'}`) || '고른 사람이 그날 밤 누구를 골랐는지 봄';
+    case 'ghoul': return '죽으면 그날 밤에 고른 사람을 데려감';
+    case 'priest': return ro.used ? '이미 한 명을 되살림' : '한 번, 죽은 사람을 되살림';
+    case 'con': return `마피아 편, 고른 사람이 경찰에게 마피아로 보임<br>마피아 ${names(ro.mates)}`;
     case 'thug': return '고른 사람은 다음 날 투표 못 함';
     case 'spy': return (ro.joined ? '<b class="red">마피아와 합류함</b><br>' : '마피아 편, 마피아를 찾으면 합류<br>')
-      + list(ro.checks, c => `${esc(nameOf(c.t))} ${ROLE[c.role]}`);
+      + list(ro.checks, c => `${esc(nameOf(c.t))} ${roleHtml(c)}`);
     case 'clown': return '투표로 처형되면 혼자 승리';
     default: return '';
   }
@@ -473,7 +507,7 @@ function faceHtml() {
   const ro = myRole();
   if (!ro) return '<span class="dim">받는 중</span>';
   const note = roleNote(ro);
-  return `<span class="role ${ro.role}">${ROLE[ro.role]}</span>${note ? `<small>${note}</small>` : ''}`;
+  return `<span class="role ${ro.role}">${ROLE[ro.role]}</span>${ro.love ? `<small><b class="role lover">연인</b> ${esc(nameOf(ro.love))}</small>` : ''}${note ? `<small>${note}</small>` : ''}`;
 }
 
 const headHtml = title => `<div class="head"><h1>${title}</h1><span class="timer" data-timer></span></div>`;
@@ -493,6 +527,14 @@ function nightAction(r) {
     case 'reporter': if (!ro.used) return { title: '특종 낼 사람', list: others }; break;
     case 'medium': if (dead.length) return { title: '불러낼 사람', list: dead }; break;
     case 'thug': return { title: '협박할 사람', list: others };
+    case 'detective': return { title: '뒤쫓을 사람', list: others };
+    case 'ghoul': return { title: '죽으면 데려갈 사람', list: others };
+    case 'priest': {
+      const back = dead.filter(u => !isOut(u));
+      if (!ro.used && back.length) return { title: '되살릴 사람', list: back };
+      break;
+    }
+    case 'con': return { title: '누명 씌울 사람', list: others.filter(u => !(ro.mates || []).includes(u)) };
     case 'spy': return { title: '알아볼 사람', list: others.filter(u => !(ro.mates || []).includes(u)) };
   }
   return { title: '의심 가는 사람', list: others };
@@ -512,7 +554,7 @@ function nightHtml(r) {
         : `<p class="quiet">${inGame() ? '죽었습니다' : '관전 중'}</p>`}
     <div class="foot" data-fill="host"></div>`, `
     ${mafiaSide(ro) && alive ? `<h2 class="label">마피아끼리</h2>${chatHtml('mchat', true, '같은 편에게만 보입니다')}` : ''}
-    ${ro && ro.role === 'lover' && alive ? `<h2 class="label">연인끼리</h2>${chatHtml('lchat', true, '연인에게만 보입니다')}` : ''}
+    ${ro && ro.love && alive ? `<h2 class="label">연인끼리</h2>${chatHtml('lchat', true, '연인에게만 보입니다')}` : ''}
     ${ghost(r) ? ghostHtml() : ''}`);
 }
 
@@ -544,7 +586,7 @@ function chosenCause(r) {
 
 // 밤 화면 위에 바로 전 투표 결과를 띄운다
 function lastVote(r) {
-  return r.news.filter(x => x.d === r.d - 1 && ['exec', 'novote', 'immune'].includes(x.k))
+  return r.news.filter(x => x.d === r.d - 1 && (['exec', 'novote', 'immune'].includes(x.k) || (x.k === 'drag' && x.at === 'vote')))
     .map(x => `<p>${newsText(x)}</p>`).join('');
 }
 
@@ -573,17 +615,22 @@ const killCause = tm => (Number.isInteger(tm.c) && KILL[tm.c] ? tm.c : rand(KILL
 
 function newsText(n) {
   const who = `<b>${esc(nameOf(n.u))}</b>`;
-  const role = n.role ? ` <span class="dim">(${ROLE[n.role]})</span>` : '';
+  const role = n.role ? ` <span class="dim">(${roleText(n)})</span>` : '';
+  const by = n.by ? `<b>${esc(nameOf(n.by))}</b>` : '';
   switch (n.k) {
     case 'kill': return `${who}, ${esc(KILL[n.c] || '사망')}${role}`;
     case 'save': return esc(SAVE[n.c] || SAVE[0]);
     case 'armor': return esc(ARMOR[n.c] || ARMOR[0]);
     case 'none': return '조용한 밤';
-    case 'report': return `특종! ${who}의 직업은 <b class="role ${n.role}">${ROLE[n.role]}</b>`;
+    case 'report': return `특종! ${who}의 직업은 ${roleHtml(n)}`;
     case 'threat': return `${who}, 건달에게 협박받아 오늘 투표 못 함`;
     case 'exec': return `${who}, ${esc(EXEC[n.c] || '처형')}${role}`;
     case 'immune': return `${who}, 정치인이라 처형을 피함`;
     case 'novote': return `처형 없음 <span class="dim">(${{ tie: '동점', skip: '기권이 많음', none: '표 없음' }[n.why] || ''})</span>`;
+    case 'shot': return `${who}, ${by}의 총에 맞음${role}`;
+    case 'guilt': return `${who}, 엉뚱한 사람을 쏴서 함께 사망`;
+    case 'drag': return `${who}, 물귀신 ${by}에게 끌려감${role}`;
+    case 'revive': return `${who} 되살아남`;
     case 'left': return `${who} 나감`;
   }
   return '';
@@ -604,14 +651,14 @@ function dayHtml(r) {
 }
 
 function morning(r) {
-  return r.news.filter(n => n.d === r.d && (NIGHT_NEWS.includes(n.k) || n.k === 'left'))
+  return r.news.filter(n => n.d === r.d && (isNight(n) || ['left', 'shot', 'guilt'].includes(n.k) || (n.k === 'drag' && n.at === 'day')))
     .map(n => `<p>${newsText(n)}</p>`).join('') || '<p>조용한 밤</p>';
 }
 
 function fillDay(r) {
   setFill('news', morning(r));
   setFill('face', faceHtml());
-  setFill('alive', r.order.map(u => `<span class="who${isAlive(r, u) ? '' : ' gone'}">${esc(nameOf(u))}</span>`).join(''));
+  setFill('alive', r.order.map(u => `<span class="who${isAlive(r, u) ? '' : ' gone'}" data-act="shoot" data-u="${u}">${esc(nameOf(u))}</span>`).join(''));
   setFill('host', amHost() ? '<button class="btn line" data-act="skip">바로 투표</button>' : '');
 }
 
@@ -668,7 +715,7 @@ function endHtml() {
     ${chatHtml('chat', true, '메시지')}`);
 }
 
-const SIDE = { mafia: 0, spy: 0, clown: 1 };
+const SIDE = { mafia: 0, spy: 0, con: 0, clown: 1 };
 
 function fillEnd(r) {
   const x = r.res;
@@ -679,9 +726,9 @@ function fillEnd(r) {
     ${x.win === 'clown' ? `<p class="sub">${esc(nameOf(x.clown))}, 처형당하는 데 성공</p>` : ''}
     <ul class="roles">${order.map(u => `<li class="${isAlive(r, u) ? '' : 'gone'}">
       <span class="nm">${esc(nameOf(u))}${u === st.me ? ' <em>나</em>' : ''}</span>
-      <span class="role ${x.roles[u]}">${ROLE[x.roles[u]]}</span></li>`).join('')}</ul>`);
+      <span>${roleHtml({ role: x.roles[u], l: (x.lovers || []).includes(u) })}</span></li>`).join('')}</ul>`);
   setFill('endlog', `<h2 class="label">기록</h2>
-    <ol class="log2">${r.news.map(n => `<li><span class="dim">${n.k === 'left' ? '' : (NIGHT_NEWS.includes(n.k) ? '밤' : '낮') + ' ' + n.d}</span> ${newsText(n)}</li>`).join('')}</ol>`);
+    <ol class="log2">${r.news.map(n => `<li><span class="dim">${n.k === 'left' ? '' : (isNight(n) ? '밤' : '낮') + ' ' + n.d}</span> ${newsText(n)}</li>`).join('')}</ol>`);
   setFill('host', amHost() ? '<button class="btn" data-act="lobby">다시 하기</button>' : '<p class="dim center">대기 중</p>');
 }
 
@@ -692,16 +739,15 @@ app.addEventListener('click', async e => {
   if (!b || b.disabled || !st.R) return;
   const a = b.dataset.act;
   try {
-    if (toggleFx(a, b)) return;
+    if (a === 'settings') {
+      const r = room();
+      return openSettings([{ key: '3d', label: '3D 마을', on: v3, flip: flip3d }], r && r.phase !== 'lobby' ? setHtml(r.set, false) : '');
+    }
     if (a === 'copy') return await copyLink(b, st.code);
     if (a === 'leave') return await leave();
-    if (a === '3d') {
-      localStorage.setItem(V3_KEY, v3() ? 'off' : 'on');
-      st.key = '';
-      return render();
-    }
     if (a === 'send') return await sendChat(b.dataset.kind);
     if (a === 'night') return await nightPick(b.dataset.u);
+    if (a === 'shoot') return await shoot(b.dataset.u);
     if (a === 'cause') return await causePick(Number(b.dataset.i));
     if (a === 'ballot') {
       const r = room();
@@ -729,6 +775,16 @@ async function nightPick(u) {
   // 마피아는 표적을 먼저 저장하고, 그다음에 '골랐음'을 남긴다
   if (ro.role === 'mafia') await C.setDoc(R().ref('team', 'm'), { g: r.g, d: r.d, t: u, by: st.me, c: chosenCause(r) });
   await C.setDoc(R().ref('acts', st.me), { g: r.g, d: r.d, t: u });
+}
+
+// 총잡이: 낮에 생존자 이름을 누르면 쏜다. 결과는 방장 화면이 처리한다
+async function shoot(u) {
+  const r = room(), ro = myRole();
+  if (r.phase !== 'day' || !ro || ro.role !== 'gunner' || ro.used || !isAlive(r, st.me) || u === st.me || !isAlive(r, u)) return;
+  if (cur(st.myAct, r) && st.myAct.shot) return;
+  if (!confirm(`${nameOf(u)}, 이 사람을 쏠까요?`)) return;
+  if (room().phase !== 'day') return toast('낮이 끝났습니다');
+  await C.setDoc(R().ref('acts', st.me), { g: r.g, d: r.d, t: u, shot: true });
 }
 
 async function causePick(i) {
@@ -759,11 +815,11 @@ async function hidden() {
   return st.hidden;
 }
 
-// 마피아가 다 죽으면 시민 승리, 마피아 편(스파이 포함)이 나머지 이상이면 마피아 승리
+// 마피아가 다 죽으면 시민 승리, 마피아 편(스파이, 사기꾼 포함)이 나머지 이상이면 마피아 승리
 function winner(alive, roles) {
   const live = Object.keys(alive).filter(u => alive[u]);
   const m = live.filter(u => roles[u] === 'mafia').length;
-  const team = m + live.filter(u => roles[u] === 'spy').length;
+  const team = m + live.filter(u => roles[u] === 'spy' || roles[u] === 'con').length;
   if (m === 0) return 'citizen';
   if (team >= live.length - team) return 'mafia';
   return null;
@@ -786,6 +842,11 @@ function direct() {
     const key = `left${r.g}:${r.phase}:${r.d}:${gone.join(',')}`;
     return once(key, async () => { if (!await markLeft(gone)) st.done.delete(key); });
   }
+  if (r.phase === 'day' && !r.news.some(x => x.k === 'shot')) {
+    const u = r.order.find(x => isAlive(r, x) && cur(st.hostActs[x], r) && st.hostActs[x].shot);
+    const key = u && `shot${r.g}:${u}:${st.hostActs[u].t}`;
+    if (u && !st.done.has(key)) return once(key, () => resolveShot(u));
+  }
   const late = R().now() >= r.until;
   const all = r.phase === 'night' ? aliveList(r).every(u => cur(st.hostActs[u], r))
     : r.phase === 'vote' ? voters(r).every(u => votedNow(r, u)) : false;
@@ -802,20 +863,21 @@ async function start() {
   for (let i = 0; i < s.mafia; i++) deck.push('mafia');
   if (s.police) deck.push('police');
   if (s.doctor) deck.push('doctor');
-  EXTRA.forEach(k => { if (s[k]) { deck.push(k); if (k === 'lover') deck.push(k); } });
+  EXTRA.forEach(k => { if (s[k] && k !== 'lover') deck.push(k); });
   while (deck.length < ps.length) deck.push('citizen');
   const dealt = C.shuffle(deck);
   const roles = {};
   ps.forEach((u, i) => { roles[u] = dealt[i]; });
   const mafias = ps.filter(u => roles[u] === 'mafia');
-  const lovers = ps.filter(u => roles[u] === 'lover');
+  const lovers = s.lover ? C.shuffle(ps).slice(0, 2) : [];
   const g = r.g + 1;
   const b = C.writeBatch(C.db);
-  const hid = { g, roles, used: { armor: false, report: false }, joined: false };
+  const hid = { g, roles, lovers, used: {}, joined: false };
   b.set(R().ref('hidden', 'state'), hid);
   ps.forEach(u => {
-    const mates = roles[u] === 'mafia' ? mafias.filter(x => x !== u) : roles[u] === 'lover' ? lovers.filter(x => x !== u) : [];
-    b.set(R().ref('roles', u), { g, role: roles[u], mates, checks: [], used: false, joined: false });
+    const mates = roles[u] === 'mafia' ? mafias.filter(x => x !== u) : roles[u] === 'con' ? mafias : [];
+    const love = lovers.includes(u) ? lovers.find(x => x !== u) : null;
+    b.set(R().ref('roles', u), { g, role: roles[u], mates, love, checks: [], used: false, joined: false });
   });
   const alive = {};
   ps.forEach(u => { alive[u] = true; });
@@ -837,7 +899,7 @@ async function start() {
 function advance(h, alive, news, next) {
   const win = winner(alive, h.roles);
   const up = { alive, news };
-  if (win) Object.assign(up, { phase: 'end', until: 0, muted: null, res: { win, roles: h.roles } });
+  if (win) Object.assign(up, { phase: 'end', until: 0, muted: null, res: { win, roles: h.roles, lovers: h.lovers || [] } });
   else Object.assign(up, next);
   return up;
 }
@@ -856,6 +918,38 @@ async function markLeft(gone) {
 
 const rand = n => C.randInt(n);
 
+// 공개되는 직업. 연인이면 표시도 같이 남긴다
+const jobOf = (h, u) => ({ role: h.roles[u], ...((h.lovers || []).includes(u) ? { l: true } : {}) });
+const shown = (r, h, u) => (r.set.reveal ? jobOf(h, u) : {});
+
+// 물귀신이 죽으면 그날 밤에 고른 사람도 죽는다
+function drag(h, r, alive, news, u, at) {
+  if (h.roles[u] !== 'ghoul') return;
+  const a = st.hostActs[u], t = cur(a, r) ? a.t : null;
+  if (!t || t === u || !alive[t]) return;
+  alive[t] = false;
+  news.push({ d: r.d, k: 'drag', u: t, by: u, at, ...shown(r, h, t) });
+}
+
+async function resolveShot(u) {
+  const h = await hidden();
+  const r = room(), a = st.hostActs[u];
+  if (!r || r.phase !== 'day' || h.roles[u] !== 'gunner' || !isAlive(r, u) || !cur(a, r) || !a.shot) return;
+  const t = a.t;
+  if (t === u || !isAlive(r, t) || r.news.some(x => x.k === 'shot')) return;
+  const alive = { ...r.alive, [t]: false }, news = r.news.slice();
+  news.push({ d: r.d, k: 'shot', u: t, by: u, ...shown(r, h, t) });
+  drag(h, r, alive, news, t, 'day');
+  if (alive[u] && !['mafia', 'spy', 'con'].includes(h.roles[t])) {
+    alive[u] = false;
+    news.push({ d: r.d, k: 'guilt', u });
+  }
+  const b = C.writeBatch(C.db);
+  b.update(R().ref('roles', u), { used: true });
+  b.update(R().ref(), advance(h, alive, news, {}));
+  await b.commit();
+}
+
 async function resolveNight() {
   const h = await hidden();
   // 표적은 서버에서 한 번 더 확인한다. 못 읽으면 받아 둔 것을 쓴다
@@ -865,7 +959,7 @@ async function resolveNight() {
   // 마피아는 표적을 먼저 저장하고 '골랐음'을 나중에 남기므로, 모두 골랐다는 걸 본 시점엔 표적도 이미 와 있다
   const acts = st.hostActs, team = fresh;
   const roles = h.roles;
-  const used = { armor: false, report: false, ...(h.used || {}) };
+  const used = { ...(h.used || {}) };
   let joined = !!h.joined;
   const was = r.alive;                       // 밤이 시작될 때 살아 있던 사람
   const alive = { ...r.alive };
@@ -889,16 +983,25 @@ async function resolveNight() {
   } else if (target) {
     alive[target] = false;
     const c = killCause(tm);
-    news.push({ d: r.d, k: 'kill', u: target, c, ...(r.set.reveal ? { role: roles[target] } : {}) });
+    news.push({ d: r.d, k: 'kill', u: target, c, ...shown(r, h, target) });
+    drag(h, r, alive, news, target, 'night');
   } else {
     news.push({ d: r.d, k: 'none' });
   }
 
-  // 경찰
+  // 경찰. 사기꾼이 누명을 씌운 사람은 마피아로 보인다
+  const con = find('con');
+  const framed = con ? actOf(con) : null;
   const pol = find('police');
   const checked = pol ? actOf(pol) : null;
   if (pol && checked && checked !== pol && roles[checked]) {
-    b.update(R().ref('roles', pol), { checks: C.arrayUnion({ d: r.d, t: checked, m: roles[checked] === 'mafia' }) });
+    b.update(R().ref('roles', pol), { checks: C.arrayUnion({ d: r.d, t: checked, m: roles[checked] === 'mafia' || checked === framed }) });
+  }
+  // 탐정: 고른 사람이 오늘 밤 누구를 골랐는지
+  const det = find('detective');
+  const tail = det ? actOf(det) : null;
+  if (tail && tail !== det && roles[tail]) {
+    b.update(R().ref('roles', det), { checks: C.arrayUnion({ d: r.d, t: tail, v: actOf(tail) }) });
   }
   // 기자: 한 번만
   const rep = find('reporter');
@@ -906,19 +1009,19 @@ async function resolveNight() {
   if (scoop && scoop !== rep && was[scoop]) {
     used.report = true;
     b.update(R().ref('roles', rep), { used: true });
-    news.push({ d: r.d, k: 'report', u: scoop, role: roles[scoop] });
+    news.push({ d: r.d, k: 'report', u: scoop, ...jobOf(h, scoop) });
   }
   // 영매: 밤이 시작될 때 이미 죽어 있던 사람만
   const med = find('medium');
   const called = med ? actOf(med) : null;
   if (called && r.order.includes(called) && !was[called]) {
-    b.update(R().ref('roles', med), { checks: C.arrayUnion({ d: r.d, t: called, role: roles[called] }) });
+    b.update(R().ref('roles', med), { checks: C.arrayUnion({ d: r.d, t: called, ...jobOf(h, called) }) });
   }
   // 스파이: 마피아를 찾으면 합류
   const spy = find('spy');
   const peek = spy ? actOf(spy) : null;
   if (peek && peek !== spy && roles[peek]) {
-    const up = { checks: C.arrayUnion({ d: r.d, t: peek, role: roles[peek] }) };
+    const up = { checks: C.arrayUnion({ d: r.d, t: peek, ...jobOf(h, peek) }) };
     if (roles[peek] === 'mafia' && !joined) {
       joined = true;
       const mafias = r.order.filter(u => roles[u] === 'mafia');
@@ -936,8 +1039,17 @@ async function resolveNight() {
     news.push({ d: r.d, k: 'threat', u: threat });
   }
 
-  const hu = h.used || {};
-  if (used.armor !== !!hu.armor || used.report !== !!hu.report || joined !== !!h.joined) {
+  // 성직자: 한 번, 밤이 시작될 때 이미 죽어 있던 사람을 되살린다
+  const pri = find('priest');
+  const back = pri && !used.revive ? actOf(pri) : null;
+  if (back && r.order.includes(back) && !was[back] && !isOut(back)) {
+    used.revive = true;
+    alive[back] = true;
+    b.update(R().ref('roles', pri), { used: true });
+    news.push({ d: r.d, k: 'revive', u: back });
+  }
+
+  if (JSON.stringify(used) !== JSON.stringify(h.used || {}) || joined !== !!h.joined) {
     b.update(R().ref('hidden', 'state'), { used, joined });
   }
   b.update(R().ref(), advance(h, alive, news, { phase: 'day', muted, until: R().now() + r.set.day * 1000 }));
@@ -974,9 +1086,10 @@ async function resolveVote() {
       news.push({ d: r.d, k: 'immune', u });
     } else {
       alive[u] = false;
-      news.push({ d: r.d, k: 'exec', u, c: execCause(r), ...(r.set.reveal ? { role: h.roles[u] } : {}) });
+      news.push({ d: r.d, k: 'exec', u, c: execCause(r), ...shown(r, h, u) });
+      drag(h, r, alive, news, u, 'vote');
       if (h.roles[u] === 'clown') {
-        return C.updateDoc(R().ref(), { alive, news, phase: 'end', until: 0, muted: null, res: { win: 'clown', clown: u, roles: h.roles } });
+        return C.updateDoc(R().ref(), { alive, news, phase: 'end', until: 0, muted: null, res: { win: 'clown', clown: u, roles: h.roles, lovers: h.lovers || [] } });
       }
     }
   } else {

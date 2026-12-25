@@ -130,6 +130,17 @@ input:focus { border-color: var(--ink); }
 .role.lover { color: #ff8fc0; }
 .role.thug { color: #ff9a3c; }
 .role.clown { color: #ffd23f; }
+.role.gunner { color: #d8925a; }
+.role.detective { color: #a9bccf; }
+.role.ghoul { color: #4fb6b0; }
+.role.priest { color: #efe0a6; }
+.role.con { color: #ff6aa0; }
+body.day .role.gunner { color: #a5602a; }
+body.day .role.detective { color: #54697f; }
+body.day .role.ghoul { color: #1f827c; }
+body.day .role.priest { color: #97801f; }
+body.day .role.con { color: #c93a70; }
+body.day .role.lover { color: #d0457f; }
 body.day .role.reporter, body.day .role.clown { color: #b8860b; }
 body.day .role.medium { color: #1f8ea6; }
 body.day .role.soldier { color: #7a6a3a; }
@@ -241,3 +252,11 @@ body.day .verdict.clown { color: #b8860b; }
 
 .credit { align-self: center; font-size: 12px; color: var(--mute); text-decoration: none; }
 .credits { line-height: 1.7; } .credits a { color: inherit; } .credits h2 { font-size: 15px; margin: 22px 0 6px; } .credits li { list-style: none; font-size: 14px; }
+
+.sheet { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.55); display: grid; justify-items: end; }
+.sheet .panel { width: min(420px, 100vw); height: 100dvh; overflow-y: auto; background: var(--bg); color: var(--ink); padding: 18px 20px 40px; }
+.sheet-h { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.sheet-h h2 { font-size: 22px; font-weight: 900; }
+.sheet .row { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 54px; border-bottom: 1px solid var(--line); }
+.sheet input[type="range"] { width: 170px; height: 30px; padding: 0; border: 0; background: none; accent-color: var(--red); }
+.locked button { cursor: default; }

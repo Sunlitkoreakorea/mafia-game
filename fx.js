@@ -2,12 +2,17 @@
 // 영상은 소리 없이 재생하고, 소리는 Web Audio로 따로 낸다(휴대폰에서도 첫 탭 뒤엔 언제든 나게).
 
 // own: 사인 영상. 효과음도 영상마다 따로 있다(sfx/<이름>-<번호>.mp3)
-const HIT = {"liar-start":{"hit":18,"styles":[2],"n":1},"liar-vote":{"hit":66,"styles":[0],"n":1},"liar-caught":{"hit":30,"styles":[0,1,2],"n":3},"liar-wrong":{"hit":36,"styles":[0,1,2],"n":3},"liar-kill":{"hit":30,"styles":[0,1,2],"n":3},"liar-escape":{"hit":40,"styles":[0,1,2],"n":3},"mafia-start":{"hit":30,"styles":[2],"n":1},"mafia-night":{"hit":22,"styles":[2],"n":1},"mafia-calm":{"hit":28,"styles":[2],"n":1},"mafia-killed":{"hit":24,"styles":[0,1,2],"n":3},"mafia-exec":{"hit":40,"styles":[0,1,2],"n":3},"mafia-mwin":{"hit":20,"styles":[0,1,2],"n":3},"mafia-cwin":{"hit":20,"styles":[0,1,2],"n":3},"mafia-clown":{"hit":16,"styles":[0,1,2],"n":3},"x01":{"hit":34,"styles":[0],"n":1,"own":1},"k13":{"hit":40,"styles":[0],"n":1,"own":1},"k40":{"hit":58,"styles":[0],"n":1,"own":1},"k41":{"hit":66,"styles":[0],"n":1,"own":1},"suspense":{"hit":0,"styles":[0],"n":1,"own":1},"dead":{"hit":14,"styles":[0],"n":1,"own":1},"armor":{"hit":24,"styles":[0],"n":1,"own":1},"x00":{"hit":26,"styles":[0],"n":1,"own":1},"x02":{"hit":44,"styles":[0],"n":1,"own":1},"x03":{"hit":34,"styles":[0],"n":1,"own":1},"x04":{"hit":52,"styles":[0],"n":1,"own":1},"x05":{"hit":24,"styles":[0],"n":1,"own":1},"x06":{"hit":50,"styles":[0],"n":1,"own":1},"x07":{"hit":50,"styles":[0],"n":1,"own":1},"x08":{"hit":38,"styles":[0],"n":1,"own":1},"x09":{"hit":30,"styles":[0],"n":1,"own":1},"x10":{"hit":32,"styles":[0],"n":1,"own":1},"rv":{"hit":64,"styles":[0,1,2],"n":3,"own":1},"x11":{"hit":30,"styles":[0],"n":1,"own":1},"x12":{"hit":30,"styles":[0],"n":1,"own":1},"x13":{"hit":24,"styles":[0],"n":1,"own":1},"x14":{"hit":30,"styles":[0],"n":1,"own":1},"x15":{"hit":46,"styles":[0],"n":1,"own":1},"x16":{"hit":30,"styles":[0],"n":1,"own":1},"x17":{"hit":30,"styles":[0],"n":1,"own":1},"x18":{"hit":44,"styles":[0],"n":1,"own":1},"x19":{"hit":30,"styles":[0],"n":1,"own":1},"k00":{"hit":44,"styles":[0],"n":1,"own":1},"k01":{"hit":42,"styles":[0],"n":1,"own":1},"k02":{"hit":34,"styles":[0],"n":1,"own":1},"k03":{"hit":42,"styles":[0],"n":1,"own":1},"k04":{"hit":44,"styles":[0],"n":1,"own":1},"k05":{"hit":40,"styles":[0],"n":1,"own":1},"k06":{"hit":30,"styles":[0],"n":1,"own":1},"k07":{"hit":26,"styles":[0],"n":1,"own":1},"k08":{"hit":40,"styles":[0],"n":1,"own":1},"k09":{"hit":46,"styles":[0],"n":1,"own":1},"k10":{"hit":50,"styles":[0],"n":1,"own":1},"k11":{"hit":40,"styles":[0],"n":1,"own":1},"k12":{"hit":52,"styles":[0],"n":1,"own":1},"k14":{"hit":56,"styles":[0],"n":1,"own":1},"k15":{"hit":48,"styles":[0],"n":1,"own":1},"k16":{"hit":44,"styles":[0],"n":1,"own":1},"k17":{"hit":50,"styles":[0],"n":1,"own":1},"k18":{"hit":44,"styles":[0],"n":1,"own":1},"k19":{"hit":44,"styles":[0],"n":1,"own":1},"k20":{"hit":52,"styles":[0],"n":1,"own":1},"k21":{"hit":50,"styles":[0],"n":1,"own":1},"k22":{"hit":54,"styles":[0],"n":1,"own":1},"k23":{"hit":58,"styles":[0],"n":1,"own":1},"k24":{"hit":34,"styles":[0],"n":1,"own":1},"k25":{"hit":30,"styles":[0],"n":1,"own":1},"k26":{"hit":52,"styles":[0],"n":1,"own":1},"k27":{"hit":54,"styles":[0],"n":1,"own":1},"k28":{"hit":48,"styles":[0],"n":1,"own":1},"k29":{"hit":56,"styles":[0],"n":1,"own":1},"k30":{"hit":52,"styles":[0],"n":1,"own":1},"k31":{"hit":50,"styles":[0],"n":1,"own":1},"k32":{"hit":54,"styles":[0],"n":1,"own":1},"k33":{"hit":58,"styles":[0],"n":1,"own":1},"k34":{"hit":36,"styles":[0],"n":1,"own":1},"k35":{"hit":46,"styles":[0],"n":1,"own":1},"k36":{"hit":32,"styles":[0],"n":1,"own":1},"k37":{"hit":22,"styles":[0],"n":1,"own":1},"k38":{"hit":38,"styles":[0],"n":1,"own":1},"k39":{"hit":34,"styles":[0],"n":1,"own":1}};
-const SETS = {'mafia-night': ['i-knew-a-guy', 'deadly-roulette', 'hard-boiled', 'walking-along', 'night-on-the-docks'], 'mafia-day': ['long-stroll', 'backbay-lounge', 'shades-of-spring', 'deuces']};
+const HIT = {"liar-start":{"hit":18,"styles":[2],"n":1},"liar-vote":{"hit":66,"styles":[0],"n":1},"liar-caught":{"hit":30,"styles":[0,1,2],"n":3},"liar-wrong":{"hit":36,"styles":[0,1,2],"n":3},"liar-kill":{"hit":30,"styles":[0,1,2],"n":3},"liar-escape":{"hit":40,"styles":[0,1,2],"n":3},"mafia-start":{"hit":30,"styles":[2],"n":1},"mafia-night":{"hit":22,"styles":[2],"n":1},"mafia-calm":{"hit":28,"styles":[2],"n":1},"mafia-killed":{"hit":24,"styles":[0,1,2],"n":3},"mafia-exec":{"hit":40,"styles":[0,1,2],"n":3},"mafia-mwin":{"hit":20,"styles":[0,1,2],"n":3},"mafia-cwin":{"hit":20,"styles":[0,1,2],"n":3},"mafia-clown":{"hit":16,"styles":[0,1,2],"n":3},"x01":{"hit":34,"styles":[0],"n":1,"own":1},"k13":{"hit":40,"styles":[0],"n":1,"own":1},"k40":{"hit":58,"styles":[0],"n":1,"own":1},"k41":{"hit":66,"styles":[0],"n":1,"own":1},"shot":{"hit":58,"styles":[0],"n":1,"own":1},"drag":{"hit":60,"styles":[0],"n":1,"own":1},"up":{"hit":52,"styles":[0],"n":1,"own":1},"suspense":{"hit":0,"styles":[0],"n":1,"own":1},"dead":{"hit":14,"styles":[0],"n":1,"own":1},"armor":{"hit":24,"styles":[0],"n":1,"own":1},"x00":{"hit":26,"styles":[0],"n":1,"own":1},"x02":{"hit":44,"styles":[0],"n":1,"own":1},"x03":{"hit":34,"styles":[0],"n":1,"own":1},"x04":{"hit":52,"styles":[0],"n":1,"own":1},"x05":{"hit":24,"styles":[0],"n":1,"own":1},"x06":{"hit":50,"styles":[0],"n":1,"own":1},"x07":{"hit":50,"styles":[0],"n":1,"own":1},"x08":{"hit":38,"styles":[0],"n":1,"own":1},"x09":{"hit":30,"styles":[0],"n":1,"own":1},"x10":{"hit":32,"styles":[0],"n":1,"own":1},"rv":{"hit":64,"styles":[0,1,2],"n":3,"own":1},"x11":{"hit":30,"styles":[0],"n":1,"own":1},"x12":{"hit":30,"styles":[0],"n":1,"own":1},"x13":{"hit":24,"styles":[0],"n":1,"own":1},"x14":{"hit":30,"styles":[0],"n":1,"own":1},"x15":{"hit":46,"styles":[0],"n":1,"own":1},"x16":{"hit":30,"styles":[0],"n":1,"own":1},"x17":{"hit":30,"styles":[0],"n":1,"own":1},"x18":{"hit":44,"styles":[0],"n":1,"own":1},"x19":{"hit":30,"styles":[0],"n":1,"own":1},"k00":{"hit":44,"styles":[0],"n":1,"own":1},"k01":{"hit":42,"styles":[0],"n":1,"own":1},"k02":{"hit":34,"styles":[0],"n":1,"own":1},"k03":{"hit":42,"styles":[0],"n":1,"own":1},"k04":{"hit":44,"styles":[0],"n":1,"own":1},"k05":{"hit":40,"styles":[0],"n":1,"own":1},"k06":{"hit":30,"styles":[0],"n":1,"own":1},"k07":{"hit":26,"styles":[0],"n":1,"own":1},"k08":{"hit":40,"styles":[0],"n":1,"own":1},"k09":{"hit":46,"styles":[0],"n":1,"own":1},"k10":{"hit":50,"styles":[0],"n":1,"own":1},"k11":{"hit":40,"styles":[0],"n":1,"own":1},"k12":{"hit":52,"styles":[0],"n":1,"own":1},"k14":{"hit":56,"styles":[0],"n":1,"own":1},"k15":{"hit":48,"styles":[0],"n":1,"own":1},"k16":{"hit":44,"styles":[0],"n":1,"own":1},"k17":{"hit":50,"styles":[0],"n":1,"own":1},"k18":{"hit":44,"styles":[0],"n":1,"own":1},"k19":{"hit":44,"styles":[0],"n":1,"own":1},"k20":{"hit":52,"styles":[0],"n":1,"own":1},"k21":{"hit":50,"styles":[0],"n":1,"own":1},"k22":{"hit":54,"styles":[0],"n":1,"own":1},"k23":{"hit":58,"styles":[0],"n":1,"own":1},"k24":{"hit":34,"styles":[0],"n":1,"own":1},"k25":{"hit":30,"styles":[0],"n":1,"own":1},"k26":{"hit":52,"styles":[0],"n":1,"own":1},"k27":{"hit":54,"styles":[0],"n":1,"own":1},"k28":{"hit":48,"styles":[0],"n":1,"own":1},"k29":{"hit":56,"styles":[0],"n":1,"own":1},"k30":{"hit":52,"styles":[0],"n":1,"own":1},"k31":{"hit":50,"styles":[0],"n":1,"own":1},"k32":{"hit":54,"styles":[0],"n":1,"own":1},"k33":{"hit":58,"styles":[0],"n":1,"own":1},"k34":{"hit":36,"styles":[0],"n":1,"own":1},"k35":{"hit":46,"styles":[0],"n":1,"own":1},"k36":{"hit":32,"styles":[0],"n":1,"own":1},"k37":{"hit":22,"styles":[0],"n":1,"own":1},"k38":{"hit":38,"styles":[0],"n":1,"own":1},"k39":{"hit":34,"styles":[0],"n":1,"own":1}};
+// [파일, 곡 이름]
+const SETS = {'mafia-night': [['the-caspian-sea', 'The Caspian Sea'], ['velvet-ladder', 'Velvet Ladder'], ['pacing', 'Pacing'], ['grey-grey-joe', 'Grey Grey Joe'], ['spins-and-never-falls', 'Spins and Never Falls']], 'mafia-day': [['bangolet', 'Bangolet'], ['le-marais', 'Le Marais'], ['rue-severine', 'Rue Severine'], ['vernouillet', 'Vernouillet'], ['via-verre', 'Via Verre'], ['jat-poure', 'Jat Poure']]};
 const base = new URL('./fx/', import.meta.url).href;
 const get = k => localStorage.getItem(k) !== 'off';
 
-let ctx = null, master = null, musicGain = null;
+let ctx = null, master = null, musicGain = null, sfxGain = null, voiceGain = null;
+let ducked = false, onSong = null;
+// 음량은 0에서 100까지, 기기마다 기억한다
+const vol = k => { const v = Number(localStorage.getItem('pfx-vol-' + k) ?? 100); return v >= 0 && v <= 100 ? v : 100; };
+const musicOn = () => fx.sound() && vol('music') > 0;
 const buffers = new Map(), blobs = new Map();
 let music = null, musicName = null;
 const queue = [];
@@ -30,12 +35,29 @@ export const fx = {
   play,
   voice,
   bgm,
+  vol,
+  setVol(k, v) { localStorage.setItem('pfx-vol-' + k, v); applyVol(); },
+  song: () => (music && music.on && musicOn() ? deck(music.on).list[deck(music.on).i][1] : ''),
+  nextSong: () => { if (music && music.on) nextSong(); },
+  onSong(fn) { onSong = fn; },
   pick
 };
 
 function applyMute() {
   if (master) master.gain.value = fx.sound() ? 1 : 0;
-  if (music && !fx.sound()) music.el.pause();
+  applyVol();
+}
+
+function applyVol() {
+  if (!ctx) return;
+  sfxGain.gain.value = vol('sfx') / 100;
+  voiceGain.gain.value = vol('voice') / 100;
+  duck(ducked);
+  if (music && music.on) {
+    if (!musicOn()) music.el.pause();
+    else if (music.el.paused) music.el.play().catch(() => {});
+  }
+  if (onSong) onSong();
 }
 
 // 오디오는 하나만 만든다. 휴대폰은 첫 탭 전엔 멈춰 있다가 첫 탭에 깨어난다.
@@ -45,7 +67,9 @@ function ensureCtx() {
   if (!AC) return null;
   ctx = new AC();
   master = ctx.createGain(); master.connect(ctx.destination);
-  musicGain = ctx.createGain(); musicGain.gain.value = 0.55; musicGain.connect(master);
+  musicGain = ctx.createGain(); musicGain.connect(master);
+  sfxGain = ctx.createGain(); sfxGain.connect(master);
+  voiceGain = ctx.createGain(); voiceGain.connect(master);
   applyMute();
   return ctx;
 }
@@ -55,7 +79,7 @@ function unlock() {
   if (ctx.state === 'suspended') ctx.resume();
   const m = musicEl();
   if (musicName && !m.on) turnMusic();
-  else if (m.on && m.el.paused && fx.sound()) m.el.play().catch(() => {});
+  else if (m.on && m.el.paused && musicOn()) m.el.play().catch(() => {});
 }
 addEventListener('pointerdown', unlock, { capture: true });
 addEventListener('keydown', unlock, { capture: true });
@@ -102,17 +126,17 @@ function preload(events) {
   });
 }
 
-function playBuf(buf, when = 0, gain = 1) {
+function playBuf(buf, when = 0, gain = 1, out = sfxGain) {
   if (!ctx || !buf) return null;
   const s = ctx.createBufferSource(); s.buffer = buf;
   const g = ctx.createGain(); g.gain.value = gain;
-  s.connect(g); g.connect(master);
+  s.connect(g); g.connect(out);
   s.start(ctx.currentTime + when);
   return s;
 }
 
 export async function voice(line, delay = 0) {
-  try { const b = await audio(`voice/${line}.mp3`); playBuf(b, delay, 1); } catch {}
+  try { const b = await audio(`voice/${line}.mp3`); playBuf(b, delay, 1, voiceGain); } catch {}
 }
 
 // 배경 음악: 곡을 섞어 차례로 튼다. 길어서 통째로 풀지 않고 <audio>로 흘려 듣는다.
@@ -140,7 +164,7 @@ function musicEl() {
   if (!musicName) { el.src = songUrl(Object.keys(SETS)[0]); el.play().then(() => { if (!music.on) el.pause(); }).catch(() => {}); }
   return music;
 }
-const songUrl = name => { const d = deck(name); return `${base}bgm/${d.list[d.i]}.mp3`; };
+const songUrl = name => { const d = deck(name); return `${base}bgm/${d.list[d.i][0]}.mp3`; };
 
 function nextSong() {
   if (!music.on) return;
@@ -152,7 +176,8 @@ function startSong() {
   const { el, g, on } = music, d = deck(on), url = songUrl(on);
   if (el.src !== url) el.src = url;
   if (Math.abs(el.currentTime - d.t) > 0.5) el.currentTime = d.t;
-  if (fx.sound()) el.play().catch(() => {});
+  if (musicOn()) el.play().catch(() => {});
+  if (onSong) onSong();
   g.gain.cancelScheduledValues(ctx.currentTime);
   g.gain.setTargetAtTime(1, ctx.currentTime, 0.5);
 }
@@ -171,7 +196,7 @@ function turnMusic() {
     if (my !== turn) return;
     if (m.on) deck(m.on).t = m.el.currentTime;
     m.on = musicName;
-    if (m.on) startSong(); else m.el.pause();
+    if (m.on) startSong(); else { m.el.pause(); if (onSong) onSong(); }
   };
   if (!m.on) return go();
   m.g.gain.cancelScheduledValues(ctx.currentTime);
@@ -180,8 +205,9 @@ function turnMusic() {
 }
 
 function duck(on) {
+  ducked = on;
   if (!ctx || !musicGain) return;
-  musicGain.gain.setTargetAtTime(on ? 0.12 : 0.55, ctx.currentTime, on ? 0.08 : 0.6);
+  musicGain.gain.setTargetAtTime((on ? 0.12 : 0.55) * vol('music') / 100, ctx.currentTime, on ? 0.08 : 0.3);
 }
 
 // item: { ev, seed, title, sub, line, after, v(영상 번호를 직접 고를 때), low(글자를 아래쪽에) }
@@ -235,7 +261,7 @@ async function next() {
   el.classList.add('in');
   setTimeout(() => el.classList.add('hit'), hit * 1000);
   try { const b = await audio(`sfx/${HIT[item.ev].own ? name : item.ev}.mp3`); if (!done) srcs.push(playBuf(b, 0, 0.9)); } catch {}
-  if (item.line) audio(`voice/${item.line}.mp3`).then(b => { if (!done) srcs.push(playBuf(b, Math.max(0, hit - 0.15), 1)); }).catch(() => {});
+  if (item.line) audio(`voice/${item.line}.mp3`).then(b => { if (!done) srcs.push(playBuf(b, Math.max(0, hit - 0.15), 1, voiceGain)); }).catch(() => {});
   if (item.after) voice(item.after, 3.4);
   timer = setTimeout(end, url ? 4500 : 2600);
 }

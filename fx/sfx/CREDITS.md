@@ -93,3 +93,5 @@
 | slice2 | rpg-audio/Audio/knifeSlice2.ogg | Kenney | https://kenney.nl/assets/rpg-audio |
 | beep | beeps for heart monitor.wav | vestibule-door | https://freesound.org/people/vestibule-door/sounds/668978/ |
 | flatline | Heart Beat Monitor Flat Line.flac | qubodup | https://freesound.org/people/qubodup/sounds/182700/ |
+| gunshot | Single Pistol Gunshot 3.3.wav | morganpurkis | https://freesound.org/people/morganpurkis/sounds/392229/ |
+| crickets | Ambience Crickets Night.wav | Solar01 | https://freesound.org/people/Solar01/sounds/662882/ |
