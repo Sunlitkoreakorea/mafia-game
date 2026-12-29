@@ -546,7 +546,7 @@ function cardHtml(r) {
 
 function roleNote(ro) {
   const names = us => (us || []).map(u => esc(nameOf(u))).join(', ');
-  const list = (xs, f) => (xs || []).map(f).join('<br>');
+  const list = (xs, f) => (xs || []).length ? `<span class="found">${xs.map(c => `<span>${f(c)}</span>`).join('')}</span>` : '';
   switch (ro.role) {
     case 'mafia': return ro.mates.length ? `동료 ${names(ro.mates)}` : '동료 없음';
     case 'police': return list(ro.checks, c => `${esc(nameOf(c.t))} ${c.m ? '<b class="red">마피아</b>' : '시민 편'}`);
@@ -561,7 +561,7 @@ function roleNote(ro) {
     case 'priest': return ro.used ? '이미 한 명을 되살림' : '한 번, 죽은 사람을 되살림';
     case 'con': return `마피아 편, 고른 사람이 경찰에게 마피아로 보임<br>마피아 ${names(ro.mates)}`;
     case 'thug': return '고른 사람은 다음 날 투표 못 함';
-    case 'spy': return (ro.joined ? '<b class="red">마피아와 합류함</b><br>' : '마피아 편, 마피아를 찾으면 합류<br>')
+    case 'spy': return (ro.joined ? '<b class="red">마피아와 합류함</b>' : '마피아 편, 마피아를 찾으면 합류')
       + list(ro.checks, c => `${esc(nameOf(c.t))} ${roleHtml(c)}`);
     case 'clown': return '투표로 처형되면 혼자 승리';
     default: return '';

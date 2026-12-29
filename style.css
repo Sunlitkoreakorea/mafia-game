@@ -112,12 +112,18 @@ input:focus { border-color: var(--ink); }
 }
 .card .face { background: #05060a; transform: rotateY(180deg); opacity: 0; transition: opacity 0s .12s; box-shadow: 0 10px 24px rgba(0,0,0,.35); }
 .card.open .face { opacity: 1; transition-delay: .1s; }
+/* 내용이 길면 누르는 동안만 아래로 늘어난다. 닫힌 카드 크기는 누구나 같다 */
+.card .face { bottom: auto; min-height: 100%; pointer-events: none; }
+.card.open { z-index: 5; }
 .card.dead .back::after { content: '사망'; position: absolute; top: 12px; right: 14px; font-size: 12px; color: #e5484d; }
-.card small { font-size: 14px; color: #9aa1b0; line-height: 1.6; }
+.card small { word-break: keep-all; font-size: 14px; color: #9aa1b0; line-height: 1.6; }
 .card small .red { color: #ff6b6f; }
 .card.spect { display: flex; align-items: center; justify-content: center; background: var(--soft); color: var(--mute); cursor: default; height: 60px; border: 0; border-radius: 14px; }
 .role { font-weight: 900; letter-spacing: -0.03em; }
 .card .role { font-size: 40px; }
+.card small .role { font-size: inherit; letter-spacing: 0; }
+.found { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 4px; }
+.found > span { padding: 2px 10px; border-radius: 12px; background: #181c26; color: #c9ced9; white-space: nowrap; }
 .role.mafia { color: #ff4f55; }
 .role.police { color: #6aa8ff; }
 .role.doctor { color: #4fd39a; }
@@ -135,15 +141,15 @@ input:focus { border-color: var(--ink); }
 .role.ghoul { color: #4fb6b0; }
 .role.priest { color: #efe0a6; }
 .role.con { color: #ff6aa0; }
-body.day .role.gunner { color: #a5602a; }
-body.day .role.detective { color: #54697f; }
-body.day .role.ghoul { color: #1f827c; }
-body.day .role.priest { color: #97801f; }
-body.day .role.con { color: #c93a70; }
-body.day .role.lover { color: #d0457f; }
-body.day .role.reporter, body.day .role.clown { color: #b8860b; }
-body.day .role.medium { color: #1f8ea6; }
-body.day .role.soldier { color: #7a6a3a; }
+body.day .role.gunner:not(.card *) { color: #a5602a; }
+body.day .role.detective:not(.card *) { color: #54697f; }
+body.day .role.ghoul:not(.card *) { color: #1f827c; }
+body.day .role.priest:not(.card *) { color: #97801f; }
+body.day .role.con:not(.card *) { color: #c93a70; }
+body.day .role.lover:not(.card *) { color: #d0457f; }
+body.day .role.reporter:not(.card *), body.day .role.clown:not(.card *) { color: #b8860b; }
+body.day .role.medium:not(.card *) { color: #1f8ea6; }
+body.day .role.soldier:not(.card *) { color: #7a6a3a; }
 body.day .roles .role.police { color: #2f6fd0; }
 body.day .roles .role.doctor { color: #1d9a63; }
 
@@ -242,7 +248,7 @@ body.day .verdict.clown { color: #b8860b; }
   .stage { height: clamp(320px, 40vh, 440px); margin: 0 0 18px; border: 1px solid var(--line); border-radius: 14px; }
   .lobby .stage { margin-top: 0; }
   .card { height: 180px; }
-  .card .role { font-size: 48px; }
+  .card .face > .role { font-size: 48px; }
   .grid { grid-template-columns: repeat(3, 1fr); }
   .rows.extra { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
   .bigcode span { font-size: 72px; }
