@@ -3,7 +3,7 @@ import { KILL, EXEC, SAVE, ARMOR, SAVE_HOW, KILL_EVENT } from './causes.js?v=7';
 import * as fx from './fx.js?v=9';
 import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, openSettings, startShell } from './shell.js?v=9';
 
-const COL = 'mafia', MIN = 4, MAX = 15;
+const COL = 'mafia', MIN = 4, MAX = 25;
 const ROLE = {
   mafia: '마피아', spy: '스파이', police: '경찰', doctor: '의사', soldier: '군인', reporter: '기자',
   politician: '정치인', medium: '영매', lover: '연인', thug: '건달', clown: '광대', citizen: '시민',
@@ -503,7 +503,7 @@ function setHtml(s, can) {
   };
   const sw = (k, label) => `<div class="row"${INFO[k] ? ` data-tip="${k}"` : ''}><span>${label}</span><button class="switch${s[k] ? ' on' : ''}" data-act="toggle" data-k="${k}" role="switch" aria-checked="${!!s[k]}" aria-label="${ROLE[k] || '죽으면 직업 공개'}" ${off}><i></i></button></div>`;
   return `<div class="rows${can ? '' : ' locked'}">
-    ${step('mafia', 1, 4, 1, v => `${v}명`)}
+    ${step('mafia', 1, 8, 1, v => `${v}명`)}
     ${sw('police', tipName('police'))}
     ${sw('doctor', tipName('doctor'))}
     ${step('night', 20, 120, 10, sec)}
