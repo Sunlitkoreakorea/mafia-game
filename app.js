@@ -818,8 +818,8 @@ function fillVote(r) {
   setFill('face', faceHtml());
   const my = votedNow(r, st.me);
   const can = canVote(r), m = memos(r);
-  setFill('ballot', aliveList(r).filter(u => u !== st.me).map(u => `<button class="pick${my === u ? ' on' : ''}" data-act="ballot" data-u="${u}" ${can ? '' : 'disabled'}>
-      ${esc(nameOf(u))}${memoHtml(m, u)}<span class="votes">${tally[u] ? '●'.repeat(tally[u]) : ''}</span></button>`).join(''));
+  setFill('ballot', aliveList(r).map(u => `<button class="pick${my === u ? ' on' : ''}" data-act="ballot" data-u="${u}" ${can ? '' : 'disabled'}>
+      ${esc(nameOf(u))}${u === st.me ? '<small>나</small>' : memoHtml(m, u)}<span class="votes">${tally[u] ? '●'.repeat(tally[u]) : ''}</span></button>`).join(''));
   const sk = app.querySelector('.skipvote');
   if (sk) sk.classList.toggle('on', my === 'skip');
   setFill('skipbtn', `기권${tally.skip ? ` ${tally.skip}` : ''}`);
@@ -1215,7 +1215,7 @@ async function resolveVote() {
     const t = votedNow(r, u);
     const w = h.roles[u] === 'politician' ? 2 : 1;
     if (t === 'skip') skips += w;
-    else if (t && t !== u && alive[t]) tally[t] = (tally[t] || 0) + w;
+    else if (t && alive[t]) tally[t] = (tally[t] || 0) + w;
   });
   const max = Math.max(0, ...Object.values(tally));
   const top = Object.keys(tally).filter(u => tally[u] === max);
