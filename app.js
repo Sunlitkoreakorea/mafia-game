@@ -3,7 +3,7 @@ import { KILL, EXEC, SAVE, ARMOR, SAVE_HOW, KILL_EVENT } from './causes.js?v=7';
 import * as fx from './fx.js?v=9';
 import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, openSettings, startShell } from './shell.js?v=9';
 
-const COL = 'mafia', MIN = 4, MAX = 25;
+const COL = 'mafia', MIN = 4, MAX = 30;
 const ROLE = {
   mafia: '마피아', spy: '스파이', police: '경찰', doctor: '의사', soldier: '군인', reporter: '기자',
   politician: '정치인', medium: '영매', lover: '연인', thug: '건달', clown: '광대', citizen: '시민',
