@@ -156,14 +156,18 @@ export function createVillage() {
   scene.add(flyer);
 
   const houses = new Map();
-  let order = [], radius = 5.5, light = 0, lightTo = 0, phase = 'lobby';
+  let order = [], radius = 5.5, back = 1, light = 0, lightTo = 0, phase = 'lobby';
   let anim = null;
   const played = new Set();
   let slot = null, ro = null, raf = 0, last = 0, orbit = Math.random() * Math.PI * 2;
 
   function layout() {
     const n = Math.max(order.length, 4);
-    radius = Math.max(5, n * 0.62);
+    // 12명을 넘으면 집을 더 촘촘히 놓고, 카메라는 물러나고, 이름은 키운다
+    const over = Math.max(0, n - 12);
+    radius = Math.max(5, Math.min(n, 12) * 0.62 + over * 0.34);
+    back = 1 + over * 0.016;
+    houses.forEach(h => { const s = 1 + over * 0.03; h.tag.scale.set(3 * s, 0.84 * s, 1); });
     const gr = radius + 5;
     ground.scale.set(gr, 1, gr);
     trees.forEach(({ t, a, k }) => {
@@ -171,7 +175,7 @@ export function createVillage() {
       t.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
     });
     order.forEach((u, i) => { houses.get(u).angTo = (i / order.length) * Math.PI * 2 - Math.PI / 2; });
-    scene.fog.near = radius * 2.6; scene.fog.far = radius * 5.5 + 10;
+    scene.fog.near = radius * 2.6 * back; scene.fog.far = (radius * 5.5 + 10) * back;
   }
 
   function placeHouse(h) {
@@ -189,7 +193,7 @@ export function createVillage() {
       let h = houses.get(x.u);
       if (h && (h.name !== x.name || h.me !== x.me)) {
         h.g.remove(h.tag); h.tag = label(x.name, x.me); h.tag.position.y = 2.7; h.g.add(h.tag);
-        h.name = x.name; h.me = x.me;
+        h.name = x.name; h.me = x.me; changed = true;
       }
       if (!h) {
         h = makeHouse(i, x.name, x.me);
@@ -265,13 +269,13 @@ export function createVillage() {
       h.ghost.rotation.y = Math.sin(time + h.ang) * 0.4;
       const v = h.votes;
       h.ring.material.opacity = v ? 0.55 + 0.25 * Math.sin(time * 5) : 0;
-      h.ring.scale.setScalar(v ? 0.8 + v * 0.35 : 1);
+      h.ring.scale.setScalar(v ? 0.8 + Math.min(v, 6) * 0.35 : 1);
       if (h.shake) h.g.rotateZ(Math.sin(time * 60) * 0.05 * h.shake);
     }
 
     // 카메라: 천천히 돈다. 사건이 있으면 그 집으로 다가간다.
     orbit += dt * 0.06;
-    const dist = radius * 1.3 + 4.5, height = radius * 0.72 + 3.6;
+    const dist = (radius * 1.3 + 4.5) * back, height = (radius * 0.72 + 3.6) * back;
     const base = new THREE.Vector3(Math.cos(orbit) * dist, height, Math.sin(orbit) * dist);
     const look = new THREE.Vector3(0, 0.6, 0);
     let focus = 0;

@@ -233,7 +233,7 @@ function flip3d() {
 async function mountVillage() {
   if (!app.querySelector('[data-stage]')) { if (V) V.unmount(); return; }
   if (!vLoad) {
-    vLoad = import('./village.js?v=3').then(m => m.createVillage()).catch(e => { console.error('village', e); return null; });
+    vLoad = import('./village.js?v=4').then(m => m.createVillage()).catch(e => { console.error('village', e); return null; });
   }
   const v = await vLoad;
   const slot = app.querySelector('[data-stage]');
@@ -854,7 +854,7 @@ function fillVote(r) {
   const my = votedNow(r, st.me);
   const can = canVote(r), m = memos(r);
   setFill('ballot', aliveList(r).map(u => `<button class="pick${my === u ? ' on' : ''}" data-act="ballot" data-u="${u}" ${can ? '' : 'disabled'}>
-      <span>${esc(nameOf(u))}${knownHtml(r, u)}</span>${u === st.me ? '<small>나</small>' : memoHtml(m, u)}<span class="votes">${tally[u] ? '●'.repeat(tally[u]) : ''}</span></button>`).join(''));
+      <span>${esc(nameOf(u))}${knownHtml(r, u)}</span>${u === st.me ? '<small>나</small>' : memoHtml(m, u)}<span class="votes">${tally[u] > 8 ? `● ${tally[u]}` : '●'.repeat(tally[u] || 0)}</span></button>`).join(''));
   const sk = app.querySelector('.skipvote');
   if (sk) sk.classList.toggle('on', my === 'skip');
   setFill('skipbtn', `기권${tally.skip ? ` ${tally.skip}` : ''}`);
