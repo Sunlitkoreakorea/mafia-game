@@ -45,7 +45,7 @@ const st = {
   role: null, myAct: null, team: null,
   msgs: { chat: [], mchat: [], lchat: [], gchat: [] },
   hostActs: {}, hostTeam: null, hidden: null, cause: {},
-  subs: {}, retry: {}, done: new Set(), hold: false
+  subs: {}, retry: {}, done: new Set(), hold: false, memoAt: null
 };
 if (C.EMU) window.__st = st;
 const once = onceIn(st.done);
@@ -186,11 +186,14 @@ function render() {
   const alive = isAlive(r, st.me);
   const key = [r.phase, r.g, r.d, ro ? ro.role : '-', ro && ro.joined ? 'J' : '', ro && ro.used ? 'U' : '', ro && ro.love ? 'L' : '',
     alive ? 'A' : 'D', r.muted === st.me ? 'M' : '', v3() ? '3' : ''].join(':');
+  const was = st.key;
+  let memoOn = false;
   if (key !== st.key) {
     st.key = key;
     // 단계가 바뀌면 맨 위부터 보이게
     const ph = `${r.phase}:${r.g}:${r.d || 0}`;
-    if (st.ph !== ph) { st.ph = ph; scrollTo(0, 0); }
+    if (st.ph !== ph) { st.ph = ph; st.memoAt = null; scrollTo(0, 0); }
+    memoOn = !!(document.activeElement && document.activeElement.dataset.memo);
     const drafts = [...app.querySelectorAll('.chat input')].map(i => [i.dataset.kind, i.value, i === document.activeElement]);
     app.innerHTML = barHtml('마피아', st.code) + scr[0](r);
     bindHold(14);
@@ -206,6 +209,7 @@ function render() {
     mountVillage();
   }
   scr[1](r);
+  if (key !== was && memoOn) { const inp = app.querySelector('[data-memo]'); if (inp) inp.focus({ preventScroll: true }); }
   tick();
   feedVillage();
 }
@@ -555,7 +559,7 @@ function roleNote(ro) {
     case 'reporter': return ro.used ? '특종을 이미 냈음' : '한 번, 고른 사람의 직업을 아침에 공개';
     case 'politician': return '투표로 처형되지 않음, 내 표는 2표';
     case 'medium': return list(ro.checks, c => `${esc(nameOf(c.t))} ${roleHtml(c)}`) || '밤마다 죽은 사람 한 명의 직업 확인';
-    case 'gunner': return ro.used ? '총알이 없음' : '낮에 한 번, 생존자 이름을 눌러 쏨<br>마피아 편이 아니면 나도 죽음';
+    case 'gunner': return ro.used ? '총알이 없음' : '낮에 한 번, 생존자 이름을 누르고 쏘기<br>마피아 편이 아니면 나도 죽음';
     case 'detective': return list(ro.checks, c => `${esc(nameOf(c.t))} → ${c.v ? esc(nameOf(c.v)) : '안 고름'}`) || '고른 사람이 그날 밤 누구를 골랐는지 봄';
     case 'ghoul': return '죽으면 그날 밤에 고른 사람을 데려감';
     case 'priest': return ro.used ? '이미 한 명을 되살림' : '한 번, 죽은 사람을 되살림';
@@ -667,11 +671,49 @@ function fillNight(r) {
   if (a) {
     const team = ro && ro.role === 'mafia' && cur(st.team, r) ? st.team : null;
     const chosen = team ? team.t : (cur(st.myAct, r) ? st.myAct.t : null);
+    const m = memos(r);
     setFill('targets', a.list.map(u => `<button class="pick${chosen === u ? ' on' : ''}${isAlive(r, u) ? '' : ' gone'}" data-act="night" data-u="${u}">
-        ${esc(nameOf(u))}${team && team.t === u && team.by !== st.me ? `<small>${esc(nameOf(team.by))}</small>` : ''}</button>`).join(''));
+        ${esc(nameOf(u))}${team && team.t === u && team.by !== st.me ? `<small>${esc(nameOf(team.by))}</small>` : ''}${memoHtml(m, u)}</button>`).join(''));
   }
   setFill('host', amHost() ? '<button class="btn line" data-act="skip">밤 끝내기</button>' : '');
 }
+
+/* 메모: 이 기기에만 저장되고 새 판이 시작되면 비워진다 */
+
+const MEMO_KEY = 'mafia-memo';
+const memoId = r => `${st.code}:${r.g}`;
+function memos(r) {
+  try { const x = JSON.parse(localStorage.getItem(MEMO_KEY)); return x && x.id === memoId(r) ? x.m : {}; } catch (e) { return {}; }
+}
+function saveMemo(u, t) {
+  const r = room(), m = memos(r);
+  if (t.trim()) m[u] = t.trim(); else delete m[u];
+  localStorage.setItem(MEMO_KEY, JSON.stringify({ id: memoId(r), m }));
+}
+const memoHtml = (m, u) => m[u] ? `<small class="mm">${esc(m[u])}</small>` : '';
+
+function fillAlive(r) {
+  const m = memos(r), u = st.memoAt;
+  setFill('alive', r.order.map(x => `<button class="who${isAlive(r, x) ? '' : ' gone'}${u === x ? ' on' : ''}" data-act="memo" data-u="${x}" ${x === st.me ? 'disabled' : ''}><span class="nm">${esc(nameOf(x))}</span>${memoHtml(m, x)}</button>`).join(''));
+  setFill('memo', u ? `<input data-memo="${u}" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="${esc(nameOf(u))} 메모" aria-label="${esc(nameOf(u))} 메모">${canShoot(r, u) ? `<button class="btn" data-act="shoot" data-u="${u}">쏘기</button>` : ''}` : '');
+  const inp = app.querySelector('[data-memo]');
+  if (inp && inp !== document.activeElement) inp.value = m[u] || '';
+}
+
+function openMemo(u) {
+  st.memoAt = st.memoAt === u ? null : u;
+  fillAlive(room());
+  const inp = app.querySelector('[data-memo]');
+  if (inp) inp.focus({ preventScroll: true });
+}
+
+app.addEventListener('input', e => {
+  const u = e.target.dataset.memo;
+  if (u && st.R && room()) { saveMemo(u, e.target.value); fillAlive(room()); }
+});
+app.addEventListener('keydown', e => {
+  if (e.target.dataset.memo && e.key === 'Enter' && !e.isComposing) openMemo(e.target.dataset.memo);
+});
 
 /* 낮 */
 
@@ -709,6 +751,7 @@ function dayHtml(r) {
     ${cardHtml(r)}
     <h2 class="label">생존자</h2>
     <div class="alive" data-fill="alive"></div>
+    <div class="memo" data-fill="memo"></div>
     <div class="foot" data-fill="host"></div>`, `
     <h2 class="label">토론</h2>
     ${chatHtml('chat', isAlive(r, st.me), '메시지')}
@@ -723,7 +766,7 @@ function morning(r) {
 function fillDay(r) {
   setFill('news', morning(r));
   setFill('face', faceHtml());
-  setFill('alive', r.order.map(u => `<span class="who${isAlive(r, u) ? '' : ' gone'}" data-act="shoot" data-u="${u}">${esc(nameOf(u))}</span>`).join(''));
+  fillAlive(r);
   setFill('host', amHost() ? '<button class="btn line" data-act="skip">바로 투표</button>' : '');
 }
 
@@ -759,9 +802,9 @@ function fillVote(r) {
   setFill('count', `${done} / ${vs.length} 투표함`);
   setFill('face', faceHtml());
   const my = votedNow(r, st.me);
-  const can = canVote(r);
+  const can = canVote(r), m = memos(r);
   setFill('ballot', aliveList(r).filter(u => u !== st.me).map(u => `<button class="pick${my === u ? ' on' : ''}" data-act="ballot" data-u="${u}" ${can ? '' : 'disabled'}>
-      ${esc(nameOf(u))}<span class="votes">${tally[u] ? '●'.repeat(tally[u]) : ''}</span></button>`).join(''));
+      ${esc(nameOf(u))}${memoHtml(m, u)}<span class="votes">${tally[u] ? '●'.repeat(tally[u]) : ''}</span></button>`).join(''));
   const sk = app.querySelector('.skipvote');
   if (sk) sk.classList.toggle('on', my === 'skip');
   setFill('skipbtn', `기권${tally.skip ? ` ${tally.skip}` : ''}`);
@@ -812,6 +855,7 @@ app.addEventListener('click', async e => {
     if (a === 'leave') return await leave();
     if (a === 'send') return await sendChat(b.dataset.kind);
     if (a === 'night') return await nightPick(b.dataset.u);
+    if (a === 'memo') return openMemo(b.dataset.u);
     if (a === 'shoot') return await shoot(b.dataset.u);
     if (a === 'cause') return await causePick(Number(b.dataset.i));
     if (a === 'ballot') {
@@ -846,11 +890,15 @@ async function nightPick(u) {
   await b.commit();
 }
 
-// 총잡이: 낮에 생존자 이름을 누르면 쏜다. 결과는 방장 화면이 처리한다
+// 총잡이: 낮에 생존자 이름을 누르면 쏘기 버튼이 나온다. 결과는 방장 화면이 처리한다
+function canShoot(r, u) {
+  const ro = myRole();
+  return r.phase === 'day' && !!ro && ro.role === 'gunner' && !ro.used && isAlive(r, st.me) && u !== st.me && isAlive(r, u)
+    && !(cur(st.myAct, r) && st.myAct.shot);
+}
 async function shoot(u) {
-  const r = room(), ro = myRole();
-  if (r.phase !== 'day' || !ro || ro.role !== 'gunner' || ro.used || !isAlive(r, st.me) || u === st.me || !isAlive(r, u)) return;
-  if (cur(st.myAct, r) && st.myAct.shot) return;
+  const r = room();
+  if (!canShoot(r, u)) return;
   if (!confirm(`${nameOf(u)}, 이 사람을 쏠까요?`)) return;
   if (room().phase !== 'day') return toast('낮이 끝났습니다');
   await C.setDoc(R().ref('acts', st.me), { g: r.g, d: r.d, t: u, shot: true });
