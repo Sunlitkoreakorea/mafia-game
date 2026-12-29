@@ -414,11 +414,26 @@ async function sendChat(kind) {
   const t = inp.value.trim();
   if (!t) return;
   inp.value = '';
+  const send = () => C.addDoc(C.collection(C.db, COL, st.code, kind), {
+    u: st.me, n: nameOf(st.me).slice(0, 12), t: t.slice(0, 200), at: C.serverTimestamp(), g: r.g
+  });
   try {
-    await C.addDoc(C.collection(C.db, COL, st.code, kind), {
-      u: st.me, n: nameOf(st.me).slice(0, 12), t: t.slice(0, 200), at: C.serverTimestamp(), g: r.g
-    });
-  } catch (e) { inp.value = t; toast(C.errText(e)); }
+    try { await send(); } catch (e) {
+      // 거절되면 로그인을 새로 받아 한 번만 더 보낸다
+      if (!/permission-denied/.test(e.code)) throw e;
+      console.error('chat', kind, e.code, r.phase, C.auth.currentUser && C.auth.currentUser.uid === st.me);
+      if (!C.auth.currentUser || C.auth.currentUser.uid !== st.me) throw new Error('로그인이 바뀌었습니다. 새로고침해 주세요');
+      await C.auth.currentUser.getIdToken(true);
+      await new Promise(ok => setTimeout(ok, 700));
+      const now = room();
+      if (!now || now.g !== r.g || now.phase !== r.phase) throw new Error('단계가 바뀌어 보내지 못했습니다');
+      await send();
+    }
+  } catch (e) {
+    const box = app.querySelector(`.chat input[data-kind="${kind}"]`);
+    if (box && !box.value) box.value = t;
+    toast(C.errText(e));
+  }
 }
 
 const ghostHtml = () => `<h2 class="label">유령끼리</h2>${chatHtml('gchat', true, '죽은 사람에게만 보입니다')}`;
