@@ -1,7 +1,7 @@
 import * as C from './core.js?v=2';
 import { KILL, EXEC, SAVE, ARMOR, SAVE_HOW, KILL_EVENT } from './causes.js?v=7';
-import * as fx from './fx.js?v=9';
-import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, openSettings, startShell } from './shell.js?v=9';
+import * as fx from './fx.js?v=10';
+import { app, esc, setUrl, toast, copyLink, setFill, onceIn, bindHold, barHtml, openSettings, startShell } from './shell.js?v=10';
 
 const COL = 'mafia', MIN = 4, MAX = 30;
 const ROLE = {
@@ -688,7 +688,7 @@ function fillNight(r) {
     const chosen = team ? team.t : (cur(st.myAct, r) ? st.myAct.t : null);
     const m = memos(r);
     setFill('targets', a.list.map(u => `<button class="pick${chosen === u ? ' on' : ''}${isAlive(r, u) ? '' : ' gone'}" data-act="night" data-u="${u}">
-        ${esc(nameOf(u))}${team && team.t === u && team.by !== st.me ? `<small>${esc(nameOf(team.by))}</small>` : ''}${memoHtml(m, u)}</button>`).join(''));
+        <span>${esc(nameOf(u))}${knownHtml(r, u)}</span>${team && team.t === u && team.by !== st.me ? `<small>${esc(nameOf(team.by))}</small>` : ''}${memoHtml(m, u)}</button>`).join(''));
   }
   setFill('host', amHost() ? '<button class="btn line" data-act="skip">밤 끝내기</button>' : '');
 }
@@ -707,9 +707,44 @@ function saveMemo(u, t) {
 }
 const memoHtml = (m, u) => m[u] ? `<small class="mm">${esc(m[u])}</small>` : '';
 
+/* 알아낸 직업: 모두에게 공개된 것은 모두에게, 내가 알아낸 것은 나에게만 이름 옆에 보인다 */
+
+const KN_KEY = 'mafia-known';
+const knownOn = () => localStorage.getItem(KN_KEY) !== 'off';
+function flipKnown() {
+  localStorage.setItem(KN_KEY, knownOn() ? 'off' : 'on');
+  render();
+  return knownOn();
+}
+function publicJob(r, u) {
+  let x = null;
+  r.news.forEach(n => {
+    if (n.u === u && n.role) x = { role: n.role, l: n.l || (x && x.l) };
+    else if (x) return;
+    else if (n.k === 'immune' && n.u === u) x = { role: 'politician' };
+    else if (n.k === 'shot' && n.by === u) x = { role: 'gunner' };
+    else if (n.k === 'drag' && n.by === u) x = { role: 'ghoul' };
+  });
+  return x;
+}
+function knownHtml(r, u) {
+  const tag = (cls, t) => `<small class="kn role ${cls}">${t}</small>`;
+  const x = publicJob(r, u), ro = myRole();
+  let job = x ? tag(x.role, ROLE[x.role]) : '', love = !!(x && x.l);
+  if (ro && knownOn() && u !== st.me) {
+    const c = (ro.checks || []).filter(y => y.t === u).pop();
+    if (c && c.l) love = true;
+    if (ro.love === u) love = true;
+    if (!job && c && c.role) job = tag(c.role, ROLE[c.role]);
+    if (!job && (ro.mates || []).includes(u)) job = tag('mafia', ro.role === 'mafia' ? '동료' : '마피아');
+    if (!job && c && ro.role === 'police') job = c.m ? tag('mafia', '마피아') : tag('citizen', '시민 편');
+  }
+  return job + (love ? tag('lover', '연인') : '');
+}
+
 function fillAlive(r) {
   const m = memos(r), u = st.memoAt;
-  setFill('alive', r.order.map(x => `<button class="who${isAlive(r, x) ? '' : ' gone'}${u === x ? ' on' : ''}" data-act="memo" data-u="${x}" ${x === st.me ? 'disabled' : ''}><span class="nm">${esc(nameOf(x))}</span>${memoHtml(m, x)}</button>`).join(''));
+  setFill('alive', r.order.map(x => `<button class="who${isAlive(r, x) ? '' : ' gone'}${u === x ? ' on' : ''}" data-act="memo" data-u="${x}" ${x === st.me ? 'disabled' : ''}><span class="nm">${esc(nameOf(x))}</span>${knownHtml(r, x)}${memoHtml(m, x)}</button>`).join(''));
   setFill('memo', u ? `<input data-memo="${u}" maxlength="20" autocomplete="off" enterkeyhint="done" placeholder="${esc(nameOf(u))} 메모" aria-label="${esc(nameOf(u))} 메모">${canShoot(r, u) ? `<button class="btn" data-act="shoot" data-u="${u}">쏘기</button>` : ''}` : '');
   const inp = app.querySelector('[data-memo]');
   if (inp && inp !== document.activeElement) inp.value = m[u] || '';
@@ -819,7 +854,7 @@ function fillVote(r) {
   const my = votedNow(r, st.me);
   const can = canVote(r), m = memos(r);
   setFill('ballot', aliveList(r).map(u => `<button class="pick${my === u ? ' on' : ''}" data-act="ballot" data-u="${u}" ${can ? '' : 'disabled'}>
-      ${esc(nameOf(u))}${u === st.me ? '<small>나</small>' : memoHtml(m, u)}<span class="votes">${tally[u] ? '●'.repeat(tally[u]) : ''}</span></button>`).join(''));
+      <span>${esc(nameOf(u))}${knownHtml(r, u)}</span>${u === st.me ? '<small>나</small>' : memoHtml(m, u)}<span class="votes">${tally[u] ? '●'.repeat(tally[u]) : ''}</span></button>`).join(''));
   const sk = app.querySelector('.skipvote');
   if (sk) sk.classList.toggle('on', my === 'skip');
   setFill('skipbtn', `기권${tally.skip ? ` ${tally.skip}` : ''}`);
@@ -864,7 +899,7 @@ app.addEventListener('click', async e => {
   try {
     if (a === 'settings') {
       const r = room();
-      return openSettings([{ key: '3d', label: '3D 마을', on: v3, flip: flip3d }], r && r.phase !== 'lobby' ? setHtml(r.set, false) : '');
+      return openSettings([{ key: '3d', label: '3D 마을', on: v3, flip: flip3d }, { key: 'known', label: '알아낸 직업 표시', on: knownOn, flip: flipKnown }], r && r.phase !== 'lobby' ? setHtml(r.set, false) : '');
     }
     if (a === 'copy') return await copyLink(b, st.code);
     if (a === 'leave') return await leave();

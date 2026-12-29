@@ -1,6 +1,6 @@
 // 라이어 게임과 마피아가 같이 쓰는 화면 틀: 첫 화면, 방 만들기와 입장, 초대 링크, 알림, 카드 누르기, 설정.
 import * as C from './core.js?v=2';
-import { fx } from './fx.js?v=9';
+import { fx } from './fx.js?v=10';
 
 export const app = document.getElementById('app');
 export const { esc } = C;
